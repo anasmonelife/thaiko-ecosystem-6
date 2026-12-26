@@ -1,23 +1,71 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, MapPin, Ruler, Scissors, Users } from "lucide-react";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { Brand } from "@/components/brand";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "THAIKO – Smart Stitching Management System" },
+      {
+        name: "description",
+        content:
+          "Thaiko brings garment designs, measurements, tailors and stitching work together for the whole team.",
+      },
+      { property: "og:title", content: "THAIKO – Smart Stitching Management System" },
+      {
+        property: "og:description",
+        content:
+          "Thaiko brings garment designs, measurements, tailors and stitching work together for the whole team.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const HIGHLIGHTS = [
+  { icon: Users, ml: "ജീവനക്കാർ", en: "Staff & roles" },
+  { icon: MapPin, ml: "പഞ്ചായത്തുകൾ", en: "Locations" },
+  { icon: Ruler, ml: "അളവുകൾ", en: "Measurements" },
+  { icon: Scissors, ml: "തയ്യൽ", en: "Stitching" },
+];
+
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="flex min-h-screen flex-col bg-background">
+      <header className="mx-auto w-full max-w-3xl px-5 pt-6">
+        <Brand />
+      </header>
+
+      <section className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-5 py-10">
+        <p className="text-sm font-semibold tracking-wide text-gold">SMART STITCHING MANAGEMENT</p>
+        <h1 className="mt-3 text-4xl leading-tight font-bold text-foreground sm:text-5xl">
+          തയ്യൽ ജോലികൾ എല്ലാം ഒരിടത്ത്
+        </h1>
+        <p className="mt-4 max-w-xl text-base text-muted-foreground">
+          ഡിസൈനുകൾ, അളവുകൾ, ടെയ്‌ലർമാർ, തയ്യൽ ഓർഡറുകൾ — Thaiko ടീമിനുള്ള മാനേജ്മെന്റ് സിസ്റ്റം.
+        </p>
+
+        <Link
+          to="/dashboard"
+          className="mt-8 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:w-fit"
+        >
+          ലോഗിൻ ചെയ്യുക <span className="text-sm font-normal opacity-80">(Sign in)</span>
+          <ArrowRight className="size-5" />
+        </Link>
+
+        <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {HIGHLIGHTS.map(({ icon: Icon, ml, en }) => (
+            <li key={en} className="rounded-2xl border bg-card p-4">
+              <Icon className="size-6 text-primary" />
+              <p className="mt-3 font-semibold text-foreground">{ml}</p>
+              <p className="text-xs text-muted-foreground">{en}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
   );
 }

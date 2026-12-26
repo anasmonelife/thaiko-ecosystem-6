@@ -1,0 +1,117 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+import { LayoutDashboard, LogOut, MapPin, Users } from "lucide-react";
+
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { meQuery } from "@/lib/queries";
+import { isAdminRole, primaryRole, ROLE_LABELS } from "@/lib/roles";
+
+export const Route = createFileRoute("/_authenticated")({
+  ssr: false,
+  beforeLoad: async ({ context }) => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+    const me = await context.queryClient.ensureQueryData(
+      meQuery(data.user.id, data.user.email ?? ""),
+    );
+    return { me };
+  },
+  component: AuthenticatedLayout,
+});
+
+const NAV = [
+  { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", adminOnly: false },
+  { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", adminOnly: true },
+  { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", adminOnly: true },
+] as const;
+
+function AuthenticatedLayout() {
+  const { me } = Route.useRouteContext();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const role = primaryRole(me.roles);
+  const items = NAV.filter((item) => !item.adminOnly || isAdminRole(me.roles));
+
+  async function handleSignOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    await navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <div className="min-h-screen bg-background md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
+      {/* Desktop side menu */}
+      <aside className="hidden border-r bg-card md:flex md:min-h-screen md:flex-col md:p-5">
+        <Brand />
+        <nav aria-label="Main" className="mt-8 flex flex-1 flex-col gap-1">
+          {items.map(({ to, icon: Icon, ml, en }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              activeProps={{
+                className:
+                  "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+              }}
+            >
+              <Icon className="size-5 shrink-0" />
+              <span className="min-w-0 leading-tight">
+                <span className="block font-semibold">{ml}</span>
+                <span className="block text-xs opacity-75">{en}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+        <div className="border-t pt-4">
+          <p className="truncate font-semibold text-foreground">{me.fullName || me.email}</p>
+          <p className="text-xs text-muted-foreground">{role ? ROLE_LABELS[role].ml : "—"}</p>
+          <Button variant="outline" className="mt-3 w-full" onClick={handleSignOut}>
+            <LogOut className="size-4" /> ലോഗൗട്ട് (Sign out)
+          </Button>
+        </div>
+      </aside>
+
+      <div className="min-w-0">
+        {/* Phone top bar */}
+        <header className="sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-card/95 px-4 py-3 backdrop-blur-sm md:hidden">
+          <Brand />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSignOut}
+            aria-label="ലോഗൗട്ട് (Sign out)"
+          >
+            <LogOut className="size-4" /> ലോഗൗട്ട്
+          </Button>
+        </header>
+
+        <main className="mx-auto w-full max-w-4xl px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-10">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Phone bottom menu */}
+      {items.length > 1 ? (
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t bg-card md:hidden"
+        >
+          {items.map(({ to, icon: Icon, ml }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex flex-col items-center gap-1 px-2 py-2.5 text-xs font-medium text-muted-foreground"
+              activeProps={{ className: "text-primary" }}
+            >
+              <Icon className="size-6" />
+              {ml}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+    </div>
+  );
+}

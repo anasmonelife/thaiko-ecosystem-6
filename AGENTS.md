@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Roles live in `public.user_roles` and are checked with `has_role` / `is_admin_user`; never on profiles or in client storage. Why: prevents privilege escalation.
+- Staff accounts are created only by the `createStaff` server function, which checks the caller's roles with `canCreateRole` (src/lib/roles.ts) before using the service-role client. Why: there is no public sign-up, and the browser must not hold elevated access.
+- Signed-in pages live under `src/routes/_authenticated/`; server functions get the bearer token from `attachSupabaseAuth` in `src/start.ts`. Why: the session lives in the browser, so the gate is client-only.
+- UI copy is Malayalam first with the English term alongside. Why: project specification.
