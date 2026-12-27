@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 import { LayoutDashboard, LogOut, MapPin, Shirt, Users } from "lucide-react";
+import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, Users } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const NAV: {
-  to: "/dashboard" | "/models" | "/staff" | "/locations";
+  to: "/dashboard" | "/models" | "/categories" | "/staff" | "/locations";
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
@@ -31,9 +32,11 @@ const NAV: {
 }[] = [
   { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", visibleTo: () => true },
   { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canManageGarmentModels },
+  { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
   { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
 ];
+
 
 function AuthenticatedLayout() {
   const { me } = Route.useRouteContext();
