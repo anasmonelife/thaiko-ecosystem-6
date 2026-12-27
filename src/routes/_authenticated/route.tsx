@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, MapPin, Users } from "lucide-react";
+import { LayoutDashboard, LogOut, MapPin, Shirt, Users } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { canManageGarmentModels } from "@/lib/garment-models";
 import { meQuery } from "@/lib/queries";
-import { isAdminRole, primaryRole, ROLE_LABELS } from "@/lib/roles";
+import { isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -21,18 +22,25 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
-const NAV = [
-  { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", adminOnly: false },
-  { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", adminOnly: true },
-  { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", adminOnly: true },
-] as const;
+const NAV: {
+  to: "/dashboard" | "/models" | "/staff" | "/locations";
+  icon: typeof LayoutDashboard;
+  ml: string;
+  en: string;
+  visibleTo: (roles: readonly AppRole[]) => boolean;
+}[] = [
+  { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", visibleTo: () => true },
+  { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canManageGarmentModels },
+  { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
+  { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
+];
 
 function AuthenticatedLayout() {
   const { me } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const role = primaryRole(me.roles);
-  const items = NAV.filter((item) => !item.adminOnly || isAdminRole(me.roles));
+  const items = NAV.filter((item) => item.visibleTo(me.roles));
 
   async function handleSignOut() {
     await queryClient.cancelQueries();

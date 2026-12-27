@@ -1,8 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MapPin, Palette, Ruler, Scissors, ShieldCheck, UserPlus, Users } from "lucide-react";
+import {
+  MapPin,
+  Palette,
+  Plus,
+  Ruler,
+  Scissors,
+  ShieldCheck,
+  Shirt,
+  UserPlus,
+  Users,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
+import { canManageGarmentModels } from "@/lib/garment-models";
+import { useGarmentModels } from "@/lib/garment-store";
 import { panchayathsQuery, staffQuery } from "@/lib/queries";
 import { isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
@@ -32,8 +44,49 @@ function DashboardPage() {
         title={`നമസ്കാരം${me.fullName ? `, ${me.fullName}` : ""}`}
         subtitle={role ? `${ROLE_LABELS[role].ml} · ${ROLE_LABELS[role].en}` : "Dashboard"}
       />
-      {isAdmin ? <AdminOverview /> : <StaffWelcome role={role} />}
+      <div className="space-y-6">
+        {canManageGarmentModels(me.roles) ? <GarmentModelsSummary /> : null}
+        {isAdmin ? <AdminOverview /> : <StaffWelcome role={role} />}
+      </div>
     </>
+  );
+}
+
+function GarmentModelsSummary() {
+  const models = useGarmentModels();
+  const published = models.filter((model) => model.status === "published").length;
+  return (
+    <section aria-label="Garment models">
+      <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
+        വസ്ത്ര മോഡലുകൾ · Garment Models
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          to="/models"
+          className="flex items-center gap-4 rounded-2xl border bg-card p-5 text-foreground transition-colors hover:bg-accent"
+        >
+          <Shirt className="size-8 shrink-0 text-primary" />
+          <span className="min-w-0">
+            <span className="block text-lg font-semibold">
+              {models.length} മോഡലുകൾ · {published} പ്രസിദ്ധീകരിച്ചു
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {models.length} models · {published} published
+            </span>
+          </span>
+        </Link>
+        <Link
+          to="/models/new"
+          className="flex items-center gap-4 rounded-2xl bg-primary p-5 text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          <Plus className="size-8 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-lg font-semibold">പുതിയ മോഡൽ</span>
+            <span className="block text-sm opacity-80">New garment model</span>
+          </span>
+        </Link>
+      </div>
+    </section>
   );
 }
 
