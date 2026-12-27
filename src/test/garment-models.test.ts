@@ -87,6 +87,7 @@ describe("publishing", () => {
     expect(copy.publishedVersion).toBe(0);
     expect(copy.history).toEqual([]);
     expect(copy.code).toBe("THK-CHU-0002");
-    expect(copy.id).not.toBe(published.id);
+       expect(copy.id).not.toBe(published.id);
   });
+});
 
