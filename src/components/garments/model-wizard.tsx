@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Save, Send, UploadCloud } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Save, Send, Undo2, UploadCloud } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +9,18 @@ import { MeasurementConfigurationStep } from "@/components/garments/measurement-
 import { PreviewPublishStep } from "@/components/garments/preview-publish-step";
 import { ProductionConfigurationStep } from "@/components/garments/production-configuration-step";
 import { StatusBadge } from "@/components/garments/status-badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { bi } from "@/lib/bilingual";
 import {
   publishIssues,
@@ -37,18 +48,24 @@ export function ModelWizard({
   isNew,
   publisher,
   canPublish,
+  canApprove = false,
 }: {
   initial: GarmentModel;
   isNew: boolean;
   /** Name recorded in the version history when this person publishes. */
   publisher: string;
   canPublish: boolean;
+  canApprove?: boolean;
 }) {
   const navigate = useNavigate();
   const models = useGarmentModels();
   const [model, setModel] = useState(initial);
   const [step, setStep] = useState<StepId>(1);
   const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnReason, setReturnReason] = useState("");
+
   const otherCodes = useMemo(
     () => models.filter((item) => item.id !== model.id).map((item) => item.code),
     [models, model.id],
@@ -57,24 +74,29 @@ export function ModelWizard({
   const current = STEPS.find((item) => item.id === step) ?? STEPS[0];
   const previous = STEPS.find((item) => item.id === step - 1);
   const following = STEPS.find((item) => item.id === step + 1);
+  const showApprovalControls = canApprove && model.status === "pending_approval";
 
   function goTo(next: StepId) {
     setStep(next);
     window.scrollTo({ top: 0 });
   }
 
-  function persist(next: GarmentModel, message: string) {
-    if (!upsertGarmentModel(next)) {
+  async function persist(next: GarmentModel, message: string) {
+    if (saving) return;
+    setSaving(true);
+    const saved = await upsertGarmentModel(next);
+    setSaving(false);
+    if (!saved) {
       toast.error(
         bi(
-          "സേവ് ചെയ്യാനായില്ല. ചില ചിത്രങ്ങൾ നീക്കി വീണ്ടും ശ്രമിക്കുക",
-          "Could not save: this browser is out of space. Remove some photos and try again",
+          "ഡാറ്റാബേസിലേക്ക് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക",
+          "Could not save changes to the database. Please try again",
         ),
       );
       return;
     }
     toast.success(message);
-    void navigate({ to: "/models" });
+    await navigate({ to: "/models" });
   }
 
   const now = () => new Date().toISOString();
@@ -98,6 +120,48 @@ export function ModelWizard({
           </div>
         </div>
       </div>
+
+      {model.returnReason && model.status === "draft" ? (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-foreground">
+          <p className="font-semibold">
+            {bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കിയതിന്റെ കാരണം", "Returned to draft reason")}:
+          </p>
+          <p className="mt-1 text-muted-foreground">{model.returnReason}</p>
+        </div>
+      ) : null}
+
+      {showApprovalControls ? (
+        <div className="flex flex-col gap-2 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-medium text-foreground">
+            {bi(
+              "ഈ മോഡൽ നിങ്ങളുടെ അനുമതിക്കായി കാത്തിരിക്കുന്നു",
+              "This model is pending your approval",
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setReturnOpen(true)}
+            >
+              <Undo2 className="size-4" /> {bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കുക", "Return to Draft")}
+            </Button>
+            <Button
+              type="button"
+              disabled={saving || issues.length > 0}
+              onClick={() =>
+                void persist(
+                  publishModel(model, now(), publisher, note || "Approved and published"),
+                  bi("അനുമതി നൽകി പ്രസിദ്ധീകരിച്ചു", "Approved and published"),
+                )
+              }
+            >
+              <Check className="size-4" /> {bi("അനുമതി നൽകി പ്രസിദ്ധീകരിക്കുക", "Approve & Publish")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       <nav aria-label="Steps">
         <ol className="grid grid-cols-5 gap-1.5">
@@ -157,7 +221,7 @@ export function ModelWizard({
         <Button
           type="button"
           variant="outline"
-          disabled={!previous}
+          disabled={!previous || saving}
           onClick={() => previous && goTo(previous.id)}
         >
           <ArrowLeft className="size-4" /> {bi("പിന്നോട്ട്", "Back")}
@@ -166,14 +230,15 @@ export function ModelWizard({
           <Button
             type="button"
             variant="outline"
+            disabled={saving}
             onClick={() =>
-              persist(saveAsDraft(model, now()), bi("ഡ്രാഫ്റ്റ് സേവ് ചെയ്തു", "Draft saved"))
+              void persist(saveAsDraft(model, now()), bi("ഡ്രാഫ്റ്റ് സേവ് ചെയ്തു", "Draft saved"))
             }
           >
             <Save className="size-4" /> {bi("ഡ്രാഫ്റ്റായി സേവ് ചെയ്യുക", "Save as Draft")}
           </Button>
           {following ? (
-            <Button type="button" onClick={() => goTo(following.id)}>
+            <Button type="button" disabled={saving} onClick={() => goTo(following.id)}>
               {bi("അടുത്തത്", "Next")} <ArrowRight className="size-4" />
             </Button>
           ) : (
@@ -181,9 +246,12 @@ export function ModelWizard({
               <Button
                 type="button"
                 variant={canPublish ? "outline" : "default"}
-                disabled={issues.length > 0}
+                disabled={saving || issues.length > 0}
                 onClick={() =>
-                  persist(submitForApproval(model, now()), bi("അനുമതിക്ക് അയച്ചു", "Sent for approval"))
+                  void persist(
+                    submitForApproval(model, now()),
+                    bi("അനുമതിക്ക് അയച്ചു", "Sent for approval"),
+                  )
                 }
               >
                 <Send className="size-4" /> {bi("അനുമതിക്ക് അയക്കുക", "Submit for Approval")}
@@ -191,9 +259,9 @@ export function ModelWizard({
               {canPublish ? (
                 <Button
                   type="button"
-                  disabled={issues.length > 0}
+                  disabled={saving || issues.length > 0}
                   onClick={() =>
-                    persist(
+                    void persist(
                       publishModel(model, now(), publisher, note),
                       bi("മോഡൽ പ്രസിദ്ധീകരിച്ചു", "Model published"),
                     )
@@ -206,6 +274,43 @@ export function ModelWizard({
           )}
         </div>
       </div>
+
+      <AlertDialog open={returnOpen} onOpenChange={setReturnOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കണോ?", "Return model to draft?")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {bi(
+                "വേണമെങ്കിൽ കാരണം രേഖപ്പെടുത്താം.",
+                "Optionally add a note explaining what should be changed.",
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Textarea
+            rows={3}
+            value={returnReason}
+            onChange={(event) => setReturnReason(event.target.value)}
+            placeholder="കാരണം (Optional reason)"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>{bi("വേണ്ട", "Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={saving}
+              onClick={() => {
+                setReturnOpen(false);
+                void persist(
+                  saveAsDraft(model, now(), returnReason),
+                  bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കി", "Returned to draft"),
+                );
+              }}
+            >
+              {bi("മടക്കുക", "Return")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
