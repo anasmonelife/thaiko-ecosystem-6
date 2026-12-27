@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import { ImageUploader } from "@/components/garments/image-uploader";
 import { Field, SectionCard } from "@/components/garments/field";
 import { Input } from "@/components/ui/input";
@@ -9,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
 import { bi } from "@/lib/bilingual";
 import {
   AGE_GROUPS,
@@ -19,6 +22,14 @@ import {
   type GarmentModel,
   type ModelImages,
 } from "@/lib/garment-models";
+
+interface SubcategoryOption {
+  id: string;
+  name_en: string;
+  name_ml: string;
+}
+
+const NONE_VALUE = "__none__";
 
 const IMAGE_SLOTS: { key: keyof ModelImages; ml: string; en: string }[] = [
   { key: "main", ml: "പ്രധാന ചിത്രം", en: "Main Model Image" },
@@ -37,11 +48,33 @@ export function BasicInformationStep({
   /** Codes of every other model, used to pick the next free code. */
   otherCodes: readonly string[];
 }) {
+  const [subcategories, setSubcategories] = useState<SubcategoryOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void (supabase as unknown as {
+      from: (name: "garment_subcategories") => ReturnType<typeof supabase.from>;
+    })
+      .from("garment_subcategories")
+      .select("id, name_en, name_ml")
+      .eq("category_id", model.category)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("name_en", { ascending: true })
+      .then(({ data }) => {
+        if (!active) return;
+        setSubcategories((data ?? []) as unknown as SubcategoryOption[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [model.category]);
+
   function changeCategory(value: string) {
     const category = value as CategoryId;
     // A model that was never published takes a code that matches its category.
     const code = model.publishedVersion === 0 ? generateModelCode(category, otherCodes) : model.code;
-    onChange({ ...model, category, code });
+    onChange({ ...model, category, subcategory: "", code });
   }
 
   return (
@@ -70,6 +103,38 @@ export function BasicInformationStep({
             <Input id="model-code" readOnly value={model.code} className="h-11 bg-muted font-mono" />
           </Field>
         </div>
+
+        <Field
+          label={bi("സബ് വിഭാഗം", "Sub-category")}
+          htmlFor="model-subcategory"
+          hint={
+            subcategories.length === 0
+              ? bi("വിഭാഗങ്ങൾ പേജിൽ ചേർക്കാം", "Add in Categories page")
+              : undefined
+          }
+        >
+          <Select
+            value={model.subcategory ? model.subcategory : NONE_VALUE}
+            onValueChange={(value) =>
+              onChange({ ...model, subcategory: value === NONE_VALUE ? "" : value })
+            }
+          >
+            <SelectTrigger id="model-subcategory" className="h-11">
+              <SelectValue placeholder={bi("തിരഞ്ഞെടുക്കുക", "Select sub-category")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE_VALUE}>
+                {bi("ഒന്നുമില്ല", "None")}
+              </SelectItem>
+              {subcategories.map((sub) => (
+                <SelectItem key={sub.id} value={sub.name_en}>
+                  {sub.name_ml} · {sub.name_en}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+
         <Field label={bi("മോഡലിന്റെ പേര്", "Model Name")} htmlFor="model-name">
           <Input
             id="model-name"
