@@ -74,13 +74,19 @@ describe("publishing", () => {
     expect(second.history[1]?.by).toBe("Anjali");
   });
 
-  it("starts a duplicate as an unpublished draft with its own code", () => {
-    const published = publishModel(completeModel(), NOW, "Anjali", "");
-    const copy = duplicateModel(published, [published.code], NOW, ids());
+   it("starts a duplicate as an unpublished draft with its own code", () => {
+    const newId = ids();
+    const published = publishModel(
+      { ...completeModel(), id: newId() },
+      NOW,
+      "Anjali",
+      "",
+    );
+    const copy = duplicateModel(published, [published.code], NOW, newId);
     expect(copy.status).toBe("draft");
     expect(copy.publishedVersion).toBe(0);
     expect(copy.history).toEqual([]);
     expect(copy.code).toBe("THK-CHU-0002");
     expect(copy.id).not.toBe(published.id);
   });
-});
+
