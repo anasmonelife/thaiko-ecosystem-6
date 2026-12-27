@@ -3,7 +3,8 @@ import { useId, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 
 import { bi } from "@/lib/bilingual";
-import { fileToDataUrl } from "@/lib/image-file";
+import { uploadGarmentImage } from "@/lib/image-file";
+
 import { cn } from "@/lib/utils";
 
 export function ImageUploader({
@@ -28,8 +29,8 @@ export function ImageUploader({
     if (!file) return;
     setBusy(true);
     try {
-      onChange(await fileToDataUrl(file));
-    } catch {
+     onChange(await uploadGarmentImage(file));
+
       toast.error(bi("ഈ ചിത്രം ചേർക്കാനായില്ല", "This image could not be added"));
     } finally {
       setBusy(false);
