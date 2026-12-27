@@ -1,5 +1,5 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { Copy, Eye, LayoutGrid, List, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Copy, Eye, LayoutGrid, List, Pencil, Plus, Search, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -35,15 +35,19 @@ import {
 } from "@/components/ui/select";
 import { bi } from "@/lib/bilingual";
 import {
+  canApproveGarmentModels,
   canManageGarmentModels,
   CATEGORIES,
   categoryOf,
   duplicateModel,
+  publishModel,
+  saveAsDraft,
   STATUSES,
   versionLabel,
   type GarmentModel,
 } from "@/lib/garment-models";
 import { deleteGarmentModel, upsertGarmentModel, useGarmentModels } from "@/lib/garment-store";
+import { sampleModels } from "@/lib/garment-sample-data";
 import { pageMeta } from "@/lib/head";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +82,12 @@ const ALL = "all";
 function ModelLibraryPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { me } = Route.useRouteContext();
+  const canApprove = canApproveGarmentModels(me.roles);
   const models = useGarmentModels();
+  const missingSamples = sampleModels().filter(
+    (sample) => !models.some((model) => model.id === sample.id || model.code === sample.code),
+  );
   const [text, setText] = useState(search.q ?? "");
   const [viewing, setViewing] = useState<GarmentModel | null>(null);
   const [deleting, setDeleting] = useState<GarmentModel | null>(null);
@@ -120,6 +129,31 @@ function ModelLibraryPage() {
     } else {
       toast.error(bi("പകർപ്പ് ഉണ്ടാക്കാനായില്ല", "Could not duplicate: this browser is out of space"));
     }
+  }
+
+  function handleApprove(model: GarmentModel) {
+    try {
+      const approved = publishModel(
+        model,
+        new Date().toISOString(),
+        me.fullName || me.email,
+        "Approved and published",
+      );
+      upsertGarmentModel(approved);
+      toast.success(bi("അനുമതി നൽകി പ്രസിദ്ധീകരിച്ചു", "Approved and published"));
+    } catch {
+      toast.error(bi("മോഡൽ പൂർത്തിയായിട്ടില്ല", "This model is incomplete and cannot be approved"));
+    }
+  }
+
+  function handleReturn(model: GarmentModel) {
+    upsertGarmentModel(saveAsDraft(model, new Date().toISOString()));
+    toast.success(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കി", "Returned to draft"));
+  }
+
+  function handleAddSamples() {
+    missingSamples.forEach((sample) => upsertGarmentModel(sample));
+    toast.success(bi("സാമ്പിൾ മോഡലുകൾ ചേർത്തു", "Sample models added"));
   }
 
   function handleDelete() {
@@ -233,6 +267,18 @@ function ModelLibraryPage() {
         </div>
       </div>
 
+      {missingSamples.length > 0 && models.length <= 1 ? (
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 text-sm text-muted-foreground">
+            മനസ്സിലാക്കാൻ സാമ്പിൾ മോഡലുകൾ ചേർക്കാം · Add {missingSamples.length} sample models to see
+            how the library works.
+          </p>
+          <Button type="button" variant="outline" className="shrink-0" onClick={handleAddSamples}>
+            <Plus className="size-4" /> {bi("സാമ്പിളുകൾ ചേർക്കുക", "Add sample models")}
+          </Button>
+        </div>
+      ) : null}
+
       {visible.length === 0 ? (
         <div className="mt-5 rounded-2xl border border-dashed bg-card p-8 text-center">
           <p className="text-lg font-semibold text-foreground">
@@ -256,6 +302,12 @@ function ModelLibraryPage() {
               onView={() => setViewing(model)}
               onDuplicate={() => handleDuplicate(model)}
               onDelete={() => setDeleting(model)}
+              onApprove={
+                canApprove && model.status === "pending_approval" ? () => handleApprove(model) : null
+              }
+              onReturn={
+                canApprove && model.status === "pending_approval" ? () => handleReturn(model) : null
+              }
             />
           ))}
         </ul>
@@ -299,6 +351,8 @@ function ModelCard({
   onView,
   onDuplicate,
   onDelete,
+  onApprove,
+  onReturn,
 }: {
   model: GarmentModel;
   listView: boolean;
@@ -306,6 +360,8 @@ function ModelCard({
   onView: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onApprove: (() => void) | null;
+  onReturn: (() => void) | null;
 }) {
   const category = categoryOf(model.category);
   const label = model.name || "Untitled";
@@ -349,6 +405,22 @@ function ModelCard({
         <p className="text-xs text-muted-foreground">
           {model.measurements.length} അളവുകൾ · {formatDate(model.updatedAt)}
         </p>
+        {onApprove && onReturn ? (
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            <Button type="button" size="sm" onClick={onApprove} aria-label={`Approve ${label}`}>
+              <Check className="size-4" /> {bi("അനുമതി", "Approve")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onReturn}
+              aria-label={`Return ${label} to draft`}
+            >
+              <Undo2 className="size-4" /> {bi("മടക്കുക", "Return")}
+            </Button>
+          </div>
+        ) : null}
         <div className="mt-auto grid grid-cols-4 gap-1.5 pt-1">
           <button type="button" onClick={onView} aria-label={`View ${label}`} className={actionClass}>
             <Eye className="size-4" />

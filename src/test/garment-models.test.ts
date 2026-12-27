@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   blankModel,
+  canApproveGarmentModels,
   canManageGarmentModels,
   canPublishGarmentModels,
   duplicateModel,
   generateModelCode,
   publishIssues,
   publishModel,
+  saveAsDraft,
+  submitForApproval,
   type GarmentModel,
 } from "@/lib/garment-models";
 
@@ -91,3 +94,25 @@ describe("publishing", () => {
   });
 });
 
+describe("approval", () => {
+  it("lets only super admins and admins approve", () => {
+    expect(canApproveGarmentModels(["super_admin"])).toBe(true);
+    expect(canApproveGarmentModels(["admin"])).toBe(true);
+    expect(canApproveGarmentModels(["fashion_designer"])).toBe(false);
+  });
+
+  it("moves a complete model from draft to pending approval to published", () => {
+    const draft = saveAsDraft(completeModel(), NOW);
+    expect(draft.status).toBe("draft");
+    const pending = submitForApproval(draft, NOW);
+    expect(pending.status).toBe("pending_approval");
+    expect(pending.publishedVersion).toBe(0);
+    const approved = publishModel(pending, NOW, "Admin", "Approved");
+    expect(approved.status).toBe("published");
+    expect(approved.publishedVersion).toBe(1);
+  });
+
+  it("refuses to send an incomplete model for approval", () => {
+    expect(() => submitForApproval(blankModel([], NOW, ids()), NOW)).toThrow();
+  });
+});

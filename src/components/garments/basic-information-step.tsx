@@ -52,19 +52,19 @@ export function BasicInformationStep({
 
   useEffect(() => {
     let active = true;
-    void (supabase as unknown as {
-      from: (name: "garment_subcategories") => ReturnType<typeof supabase.from>;
-    })
-      .from("garment_subcategories")
-      .select("id, name_en, name_ml")
-      .eq("category_id", model.category)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("name_en", { ascending: true })
-      .then(({ data }) => {
-        if (!active) return;
-        setSubcategories((data ?? []) as unknown as SubcategoryOption[]);
-      });
+    void (async () => {
+      const { data } = await (supabase as unknown as {
+        from: (name: "garment_subcategories") => ReturnType<typeof supabase.from>;
+      })
+        .from("garment_subcategories")
+        .select("id, name_en, name_ml")
+        .eq("category_id", model.category)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name_en", { ascending: true });
+      if (!active) return;
+      setSubcategories((data ?? []) as unknown as SubcategoryOption[]);
+    })();
     return () => {
       active = false;
     };
@@ -107,11 +107,9 @@ export function BasicInformationStep({
         <Field
           label={bi("സബ് വിഭാഗം", "Sub-category")}
           htmlFor="model-subcategory"
-          hint={
-            subcategories.length === 0
-              ? bi("വിഭാഗങ്ങൾ പേജിൽ ചേർക്കാം", "Add in Categories page")
-              : undefined
-          }
+          {...(subcategories.length === 0
+            ? { hint: bi("വിഭാഗങ്ങൾ പേജിൽ ചേർക്കാം", "Add in Categories page") }
+            : {})}
         >
           <Select
             value={model.subcategory ? model.subcategory : NONE_VALUE}

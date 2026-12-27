@@ -176,32 +176,33 @@ export function ModelWizard({
             <Button type="button" onClick={() => goTo(following.id)}>
               {bi("അടുത്തത്", "Next")} <ArrowRight className="size-4" />
             </Button>
-          ) : canPublish ? (
-            <Button
-              type="button"
-              disabled={issues.length > 0}
-              onClick={() =>
-                persist(
-                  publishModel(model, now(), publisher, note),
-                  bi("മോഡൽ പ്രസിദ്ധീകരിച്ചു", "Model published"),
-                )
-              }
-            >
-              <UploadCloud className="size-4" /> {bi("പ്രസിദ്ധീകരിക്കുക", "Publish")}
-            </Button>
           ) : (
-            <Button
-              type="button"
-              disabled={issues.length > 0}
-              onClick={() =>
-                persist(
-                  submitForApproval(model, now()),
-                  bi("അനുമതിക്ക് അയച്ചു", "Sent for approval"),
-                )
-              }
-            >
-              <Send className="size-4" /> {bi("അനുമതിക്ക് അയക്കുക", "Submit for Approval")}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant={canPublish ? "outline" : "default"}
+                disabled={issues.length > 0}
+                onClick={() =>
+                  persist(submitForApproval(model, now()), bi("അനുമതിക്ക് അയച്ചു", "Sent for approval"))
+                }
+              >
+                <Send className="size-4" /> {bi("അനുമതിക്ക് അയക്കുക", "Submit for Approval")}
+              </Button>
+              {canPublish ? (
+                <Button
+                  type="button"
+                  disabled={issues.length > 0}
+                  onClick={() =>
+                    persist(
+                      publishModel(model, now(), publisher, note),
+                      bi("മോഡൽ പ്രസിദ്ധീകരിച്ചു", "Model published"),
+                    )
+                  }
+                >
+                  <UploadCloud className="size-4" /> {bi("പ്രസിദ്ധീകരിക്കുക", "Publish")}
+                </Button>
+              ) : null}
+            </>
           )}
         </div>
       </div>

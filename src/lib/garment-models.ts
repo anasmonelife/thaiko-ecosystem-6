@@ -160,6 +160,11 @@ export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
   return roles.includes("super_admin") || roles.includes("admin") || roles.includes("fashion_designer");
 }
 
+/** Admins approve models that were sent for approval; approving publishes them. */
+export function canApproveGarmentModels(roles: readonly AppRole[]): boolean {
+  return roles.some((role) => role === "super_admin" || role === "admin");
+}
+
 /** Next free code for a category, such as THK-CHU-0004. */
 export function generateModelCode(category: CategoryId, existingCodes: readonly string[]): string {
   const prefix = `THK-${categoryOf(category).codePrefix}-`;
