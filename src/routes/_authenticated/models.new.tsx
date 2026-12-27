@@ -1,13 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { ModelWizard } from "@/components/garments/model-wizard";
 import {
   blankModel,
+  canApproveGarmentModels,
   canManageGarmentModels,
   canPublishGarmentModels,
 } from "@/lib/garment-models";
-import { getGarmentModels } from "@/lib/garment-store";
+import { useGarmentModelsState } from "@/lib/garment-store";
 import { pageMeta } from "@/lib/head";
 
 export const Route = createFileRoute("/_authenticated/models/new")({
@@ -25,19 +27,47 @@ export const Route = createFileRoute("/_authenticated/models/new")({
 
 function NewModelPage() {
   const { me } = Route.useRouteContext();
+  const { models, loaded } = useGarmentModelsState();
+
+  if (!loaded) {
+    return (
+      <div className="flex min-h-48 items-center justify-center rounded-2xl border bg-card p-6">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <NewModelForm
+      existingCodes={models.map((model) => model.code)}
+      publisher={me.fullName || me.email}
+      canPublish={canPublishGarmentModels(me.roles)}
+      canApprove={canApproveGarmentModels(me.roles)}
+    />
+  );
+}
+
+function NewModelForm({
+  existingCodes,
+  publisher,
+  canPublish,
+  canApprove,
+}: {
+  existingCodes: string[];
+  publisher: string;
+  canPublish: boolean;
+  canApprove: boolean;
+}) {
   const [initial] = useState(() =>
-    blankModel(
-      getGarmentModels().map((model) => model.code),
-      new Date().toISOString(),
-      () => crypto.randomUUID(),
-    ),
+    blankModel(existingCodes, new Date().toISOString(), () => crypto.randomUUID()),
   );
   return (
     <ModelWizard
       initial={initial}
       isNew
-      publisher={me.fullName || me.email}
-      canPublish={canPublishGarmentModels(me.roles)}
+      publisher={publisher}
+      canPublish={canPublish}
+      canApprove={canApprove}
     />
   );
 }
