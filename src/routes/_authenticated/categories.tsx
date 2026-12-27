@@ -1,9 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-// Update import on line 1
-import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { LoadError, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
