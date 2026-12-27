@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Loader2, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+// Update import on line 1
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { LoadError, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -43,7 +45,11 @@ function toSlug(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+// Update Route definition (line 46)
 export const Route = createFileRoute("/_authenticated/categories")({
+  beforeLoad: ({ context }) => {
+    if (!canManageGarmentModels(context.me.roles)) throw redirect({ to: "/dashboard" });
+  },
   head: () => ({
     meta: pageMeta(
       "വിഭാഗങ്ങൾ (Garment Categories) – THAIKO",
@@ -52,6 +58,7 @@ export const Route = createFileRoute("/_authenticated/categories")({
   }),
   component: CategoriesPage,
 });
+
 
 function CategoriesPage() {
   const { me } = Route.useRouteContext();
