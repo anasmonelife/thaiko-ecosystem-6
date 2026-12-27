@@ -36,11 +36,13 @@ function completeModel(): GarmentModel {
 }
 
 describe("who works with garment models", () => {
-  it("lets super admins, admins and fashion designers manage and publish directly", () => {
-    for (const role of ["super_admin", "admin", "fashion_designer"] as const) {
+  it("lets super admins, admins and fashion designers manage, and only admins publish", () => {
+    for (const role of ["super_admin", "admin"] as const) {
       expect(canManageGarmentModels([role])).toBe(true);
       expect(canPublishGarmentModels([role])).toBe(true);
     }
+    expect(canManageGarmentModels(["fashion_designer"])).toBe(true);
+    expect(canPublishGarmentModels(["fashion_designer"])).toBe(false);
   });
 
   it("keeps measurement experts and tailors out", () => {
