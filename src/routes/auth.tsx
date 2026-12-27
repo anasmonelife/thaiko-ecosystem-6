@@ -38,19 +38,28 @@ function AuthPage() {
     });
   }, [navigate]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    const isEmail = identifier.includes("@");
     const email = loginIdentifierToEmail(identifier);
     if (!email) {
-      setError("ശരിയായ മൊബൈൽ നമ്പർ നൽകുക (Enter a valid 10-digit mobile number)");
+      setError(
+        isEmail
+          ? "ശരിയായ ഇമെയിൽ വിലാസം നൽകുക (Enter a valid email address)"
+          : "ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (Enter a valid 10-digit mobile number)",
+      );
       return;
     }
     setBusy(true);
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (signInError) {
-      setError("നമ്പർ അല്ലെങ്കിൽ പാസ്‌വേഡ് തെറ്റാണ് (Wrong number or password)");
+      setError(
+        isEmail
+          ? "ഇമെയിൽ അല്ലെങ്കിൽ പാസ്‌വേഡ് തെറ്റാണ് (Wrong email or password)"
+          : "നമ്പർ അല്ലെങ്കിൽ പാസ്‌വേഡ് തെറ്റാണ് (Wrong number or password)",
+      );
       return;
     }
     await navigate({ to: "/dashboard", replace: true });
