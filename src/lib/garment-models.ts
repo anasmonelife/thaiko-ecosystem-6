@@ -155,17 +155,13 @@ export function canManageGarmentModels(roles: readonly AppRole[]): boolean {
   return roles.includes("super_admin") || roles.includes("admin") || roles.includes("fashion_designer");
 }
 
-/** Super admins, admins and fashion designers all publish directly, without an approval step. */
-// Replace lines 158-161
 /** Only super admins and admins can publish directly; fashion designers submit for approval. */
 export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
   return roles.includes("super_admin") || roles.includes("admin");
 }
 
-
 /** Admins approve models that were sent for approval; approving publishes them. */
-/** Only super admins and admins can publish directly; fashion designers submit for approval. */
-export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
+export function canApproveGarmentModels(roles: readonly AppRole[]): boolean {
   return roles.includes("super_admin") || roles.includes("admin");
 }
 
