@@ -28,11 +28,12 @@ export function ImageUploader({
     event.target.value = "";
     if (!file) return;
     setBusy(true);
-    try {
-     onChange(await uploadGarmentImage(file));
-
+       try {
+      onChange(await uploadGarmentImage(file));
+    } catch {
       toast.error(bi("ഈ ചിത്രം ചേർക്കാനായില്ല", "This image could not be added"));
     } finally {
+
       setBusy(false);
     }
   }
