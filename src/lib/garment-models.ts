@@ -130,7 +130,10 @@ export type GarmentModel = {
   id: string;
   code: string;
   name: string;
-  category: CategoryId;
+    category: CategoryId;
+  subcategory?: string;
+
+  
   description: string;
   gender: string;
   ageGroup: string;
