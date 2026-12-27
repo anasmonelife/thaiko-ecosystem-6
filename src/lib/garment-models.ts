@@ -438,14 +438,24 @@ export function publishIssues(model: GarmentModel): Issue[] {
   return ([1, 2, 3, 4] as const).flatMap((step) => stepIssues(model, step));
 }
 
-export function saveAsDraft(model: GarmentModel, now: string): GarmentModel {
-  return { ...model, status: "draft", updatedAt: now };
+export function saveAsDraft(model: GarmentModel, now: string, returnReason?: string): GarmentModel {
+  const trimmed = returnReason?.trim();
+  const next: GarmentModel = { ...model, status: "draft", updatedAt: now };
+  if (trimmed) {
+    next.returnReason = trimmed;
+  } else {
+    delete next.returnReason;
+  }
+  return next;
 }
 
 export function submitForApproval(model: GarmentModel, now: string): GarmentModel {
   if (publishIssues(model).length > 0) throw new Error("Model is incomplete");
-  return { ...model, status: "pending_approval", updatedAt: now };
+  const next: GarmentModel = { ...model, status: "pending_approval", updatedAt: now };
+  delete next.returnReason;
+  return next;
 }
+
 
 /**
  * Publishing creates the next version. Orders taken on an earlier version keep
