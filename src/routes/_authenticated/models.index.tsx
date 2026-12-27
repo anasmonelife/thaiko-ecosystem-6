@@ -117,21 +117,26 @@ function ModelLibraryPage() {
     );
   });
 
-  function handleDuplicate(model: GarmentModel) {
+   async function handleDuplicate(model: GarmentModel) {
     const copy = duplicateModel(
       model,
       models.map((item) => item.code),
       new Date().toISOString(),
       () => crypto.randomUUID(),
     );
-    if (upsertGarmentModel(copy)) {
+    if (await upsertGarmentModel(copy)) {
       toast.success(bi("പകർപ്പ് ഡ്രാഫ്റ്റായി ചേർത്തു", `Copy added as draft ${copy.code}`));
     } else {
-      toast.error(bi("പകർപ്പ് ഉണ്ടാക്കാനായില്ല", "Could not duplicate: this browser is out of space"));
+      toast.error(
+        bi(
+          "പകർപ്പ് ഉണ്ടാക്കാൻ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക",
+          "Could not duplicate the model. Please try again",
+        ),
+      );
     }
   }
 
-  function handleApprove(model: GarmentModel) {
+  async function handleApprove(model: GarmentModel) {
     try {
       const approved = publishModel(
         model,
@@ -139,32 +144,43 @@ function ModelLibraryPage() {
         me.fullName || me.email,
         "Approved and published",
       );
-      upsertGarmentModel(approved);
-      toast.success(bi("അനുമതി നൽകി പ്രസിദ്ധീകരിച്ചു", "Approved and published"));
+      if (await upsertGarmentModel(approved)) {
+        toast.success(bi("അനുമതി നൽകി പ്രസിദ്ധീകരിച്ചു", "Approved and published"));
+      } else {
+        toast.error(bi("അനുമതി നൽകാൻ കഴിഞ്ഞില്ല", "Could not approve this model"));
+      }
     } catch {
       toast.error(bi("മോഡൽ പൂർത്തിയായിട്ടില്ല", "This model is incomplete and cannot be approved"));
     }
   }
 
-  function handleReturn(model: GarmentModel) {
-    upsertGarmentModel(saveAsDraft(model, new Date().toISOString()));
-    toast.success(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കി", "Returned to draft"));
+  async function handleReturn(model: GarmentModel) {
+    if (await upsertGarmentModel(saveAsDraft(model, new Date().toISOString()))) {
+      toast.success(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കി", "Returned to draft"));
+    } else {
+      toast.error(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കാൻ കഴിഞ്ഞില്ല", "Could not return model to draft"));
+    }
   }
 
-  function handleAddSamples() {
-    missingSamples.forEach((sample) => upsertGarmentModel(sample));
-    toast.success(bi("സാമ്പിൾ മോഡലുകൾ ചേർത്തു", "Sample models added"));
+  async function handleAddSamples() {
+    const results = await Promise.all(missingSamples.map((sample) => upsertGarmentModel(sample)));
+    if (results.every(Boolean)) {
+      toast.success(bi("സാമ്പിൾ മോഡലുകൾ ചേർത്തു", "Sample models added"));
+    } else {
+      toast.error(bi("ചില സാമ്പിളുകൾ ചേർക്കാൻ കഴിഞ്ഞില്ല", "Could not add all sample models"));
+    }
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!deleting) return;
-    if (deleteGarmentModel(deleting.id)) {
+    if (await deleteGarmentModel(deleting.id)) {
       toast.success(bi("മോഡൽ നീക്കി", "Model deleted"));
     } else {
       toast.error(bi("നീക്കാനായില്ല", "Could not delete"));
     }
     setDeleting(null);
   }
+
 
   return (
     <>
