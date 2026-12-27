@@ -143,7 +143,7 @@ export type GarmentModel = {
   measurements: MeasurementPoint[];
   production: Production;
   status: ModelStatus;
-  /** Latest published version; 0 until the model is first published. */
+ returnReason?: string;
   publishedVersion: number;
   history: VersionEntry[];
   createdAt: string;
@@ -164,9 +164,11 @@ export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
 
 
 /** Admins approve models that were sent for approval; approving publishes them. */
-export function canApproveGarmentModels(roles: readonly AppRole[]): boolean {
-  return roles.some((role) => role === "super_admin" || role === "admin");
+/** Only super admins and admins can publish directly; fashion designers submit for approval. */
+export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
+  return roles.includes("super_admin") || roles.includes("admin");
 }
+
 
 /** Next free code for a category, such as THK-CHU-0004. */
 export function generateModelCode(category: CategoryId, existingCodes: readonly string[]): string {
