@@ -14,6 +14,221 @@ export type Database = {
   }
   public: {
     Tables: {
+      design_options: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          image_url: string
+          is_active: boolean
+          name_en: string
+          name_ml: string
+          section: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          name_en: string
+          name_ml: string
+          section: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          image_url?: string
+          is_active?: boolean
+          name_en?: string
+          name_ml?: string
+          section?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "design_options_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      garment_categories: {
+        Row: {
+          code_prefix: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name_en: string
+          name_ml: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_prefix: string
+          created_at?: string
+          id: string
+          is_active?: boolean
+          name_en: string
+          name_ml: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code_prefix?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_en?: string
+          name_ml?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      garment_models: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          created_by: string | null
+          data: NonNullable<Json>
+          id: string
+          name: string
+          published_version: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          data: NonNullable<Json>
+          id: string
+          name: string
+          published_version?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          id?: string
+          name?: string
+          published_version?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      garment_subcategories: {
+        Row: {
+          category_id: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name_en: string
+          name_ml: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_en: string
+          name_ml: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_en?: string
+          name_ml?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "garment_subcategories_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      measurement_templates: {
+        Row: {
+          category_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          is_default: boolean
+          name_en: string
+          name_ml: string
+          points: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name_en: string
+          name_ml: string
+          points?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          is_default?: boolean
+          name_en?: string
+          name_ml?: string
+          points?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "measurement_templates_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       panchayaths: {
         Row: {
           created_at: string
@@ -78,6 +293,60 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      stitching_instructions: {
+        Row: {
+          category_id: string
+          created_at: string
+          created_by: string | null
+          estimated_minutes: number | null
+          id: string
+          instructions: string
+          is_active: boolean
+          sort_order: number
+          stage: string
+          title_en: string
+          title_ml: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en: string
+          title_ml: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en?: string
+          title_ml?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_instructions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
