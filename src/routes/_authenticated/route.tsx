@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
+// Add import
+import { resetGarmentModels } from "@/lib/garment-store";
 
 import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, Users } from "lucide-react";
 
@@ -45,12 +47,15 @@ function AuthenticatedLayout() {
   const role = primaryRole(me.roles);
   const items = NAV.filter((item) => item.visibleTo(me.roles));
 
+  // Update handleSignOut
   async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    resetGarmentModels();
     await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   }
+
 
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
