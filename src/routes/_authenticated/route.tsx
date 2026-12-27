@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, MapPin, Shirt, Users } from "lucide-react";
+
 import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, Users } from "lucide-react";
 
 import { Brand } from "@/components/brand";
