@@ -19,22 +19,22 @@ interface GarmentModelRow {
   updated_at: string;
 }
 
-const EMPTY: GarmentModel[] = [];
+type StoreSnapshot = { models: GarmentModel[]; loaded: boolean };
 
-// Supabase generated types may not include garment_models yet.
+const EMPTY_SNAPSHOT: StoreSnapshot = { models: [], loaded: false };
+
 function table() {
   return (supabase as unknown as {
     from: (name: "garment_models") => ReturnType<typeof supabase.from>;
   }).from("garment_models");
 }
 
-let cache: GarmentModel[] = [];
-let loaded = false;
+let snapshot: StoreSnapshot = EMPTY_SNAPSHOT;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
-function emit(next: GarmentModel[]) {
-  cache = next;
+function emit(next: StoreSnapshot) {
+  snapshot = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -62,13 +62,21 @@ export function refreshGarmentModels(): Promise<void> {
     loading = null;
     if (error) {
       toast.error("മോഡലുകൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not load garment models)");
+      emit({ ...snapshot, loaded: true });
       return;
     }
-    loaded = true;
-    emit(((data ?? []) as unknown as GarmentModelRow[]).map((row) => row.data));
+    emit({
+      models: ((data ?? []) as unknown as GarmentModelRow[]).map((row) => row.data),
+      loaded: true,
+    });
   })();
 
   return loading;
+}
+
+export function resetGarmentModels(): void {
+  loading = null;
+  emit(EMPTY_SNAPSHOT);
 }
 
 function subscribe(listener: () => void) {
@@ -78,52 +86,51 @@ function subscribe(listener: () => void) {
   };
 }
 
-function read(): GarmentModel[] {
-  return cache;
+function readSnapshot(): StoreSnapshot {
+  return snapshot;
+}
+
+export function useGarmentModelsState(): StoreSnapshot {
+  useEffect(() => {
+    if (!snapshot.loaded) void refreshGarmentModels();
+  }, []);
+  return useSyncExternalStore(subscribe, readSnapshot, () => EMPTY_SNAPSHOT);
 }
 
 export function useGarmentModels(): GarmentModel[] {
-  useEffect(() => {
-    if (!loaded) void refreshGarmentModels();
-  }, []);
-  return useSyncExternalStore(subscribe, read, () => EMPTY);
+  return useGarmentModelsState().models;
 }
 
 export function getGarmentModels(): GarmentModel[] {
-  return cache;
+  return snapshot.models;
 }
 
-export function upsertGarmentModel(model: GarmentModel): boolean {
-  const previous = cache;
-  const exists = previous.some((item) => item.id === model.id);
-  const next = exists
-    ? previous.map((item) => (item.id === model.id ? model : item))
-    : [model, ...previous];
+export async function upsertGarmentModel(model: GarmentModel): Promise<boolean> {
+  const { error } = await table().upsert(toRow(model) as never, { onConflict: "id" });
+  if (error) {
+    console.error("[upsertGarmentModel]", error.message);
+    return false;
+  }
 
-  emit(next);
+  const exists = snapshot.models.some((item) => item.id === model.id);
+  const nextModels = exists
+    ? snapshot.models.map((item) => (item.id === model.id ? model : item))
+    : [model, ...snapshot.models];
 
-  void (async () => {
-    const { error } = await table().upsert(toRow(model) as never, { onConflict: "id" });
-    if (error) {
-      emit(previous);
-      toast.error("മോഡൽ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not save garment model)");
-    }
-  })();
-
+  emit({ models: nextModels, loaded: true });
   return true;
 }
 
-export function deleteGarmentModel(id: string): boolean {
-  const previous = cache;
-  emit(previous.filter((item) => item.id !== id));
+export async function deleteGarmentModel(id: string): Promise<boolean> {
+  const { error } = await table().delete().eq("id", id);
+  if (error) {
+    console.error("[deleteGarmentModel]", error.message);
+    return false;
+  }
 
-  void (async () => {
-    const { error } = await table().delete().eq("id", id);
-    if (error) {
-      emit(previous);
-      toast.error("മോഡൽ നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not delete garment model)");
-    }
-  })();
-
+  emit({
+    models: snapshot.models.filter((item) => item.id !== id),
+    loaded: snapshot.loaded,
+  });
   return true;
 }
