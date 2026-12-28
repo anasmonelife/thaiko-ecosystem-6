@@ -84,11 +84,36 @@ function ModelLibraryPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { me } = Route.useRouteContext();
+   const canManage = canManageGarmentModels(me.roles);
   const canApprove = canApproveGarmentModels(me.roles);
   const models = useGarmentModels();
-  const missingSamples = sampleModels().filter(
-    (sample) => !models.some((model) => model.id === sample.id || model.code === sample.code),
+  const [categoryOptions, setCategoryOptions] = useState(
+    CATEGORIES.map((item) => ({ id: item.id, en: item.en, ml: item.ml })),
   );
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("garment_categories")
+        .select("id, name_en, name_ml")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name_en", { ascending: true });
+      if (!active || error || !data || data.length === 0) return;
+      setCategoryOptions(data.map((item) => ({ id: item.id, en: item.name_en, ml: item.name_ml })));
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const accessible = canManage ? models : models.filter((model) => model.status === "published");
+  const missingSamples = canManage
+    ? sampleModels().filter(
+        (sample) => !models.some((model) => model.id === sample.id || model.code === sample.code),
+      )
+    : [];
   const [text, setText] = useState(search.q ?? "");
   const [viewing, setViewing] = useState<GarmentModel | null>(null);
   const [deleting, setDeleting] = useState<GarmentModel | null>(null);
@@ -97,7 +122,7 @@ function ModelLibraryPage() {
   const [returnBusy, setReturnBusy] = useState(false);
 
   const category = search.category ?? "";
-  const status = search.status ?? "";
+  const status = canManage ? (search.status ?? "") : "";
   const listView = search.view === "list";
 
   function apply(next: { q: string; category: string; status: string; list: boolean }) {
@@ -111,7 +136,7 @@ function ModelLibraryPage() {
   const currentFilters = { q: text.trim(), category, status, list: listView };
 
   const needle = (search.q ?? "").trim().toLowerCase();
-  const visible = models.filter((model) => {
+  const visible = accessible.filter((model) => {
     if (category && model.category !== category) return false;
     if (status && model.status !== status) return false;
     if (!needle) return true;
