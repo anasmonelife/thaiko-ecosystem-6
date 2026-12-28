@@ -1,11 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import {
   defaultCuttingSettings,
   type AllowanceUnit,
   type CuttingSettings,
   type DraftingRule,
-  type FabricLayer, 
+  type FabricLayer,
   type FabricStretch,
   type FitType,
   type FoldRequirement,
@@ -14,48 +14,80 @@ import {
   type PieceType,
 } from "./types";
 
-interface PieceRow {
-  id: string;
-  model_id: string;
-  code: string;
-  name_en: string;
-  name_ml: string;
-  piece_type: string;
-  cut_quantity: number;
-  fabric_layer: string;
-  fold_requirement: string;
-  grainline: string;
-  seam_allowance: number;
-  hem_allowance: number;
-  allowance_unit: string;
-  drafting_rule_ref: string | null;
-  diagram_config: Record<string, unknown>;
-  notes: string;
-  sort_order: number;
-}
-interface DraftingRuleRow {
-  id: string;
-  model_id: string;
-  model_version: number;
-  piece_id: string;
-  rule_key: string;
-  name_en: string;
-  name_ml: string;
-  target_dimension: string;
-  formula_expression: string;
-  measurement_refs: string[];
-  derived_refs: string[];
-  unit: string;
-  description_en: string;
-  description_ml: string;
-  sort_order: number;
-  is_enabled: boolean;
+type PieceRow = Pick<
+  Database["public"]["Tables"]["garment_pattern_pieces"]["Row"],
+  | "id"
+  | "model_id"
+  | "code"
+  | "name_en"
+  | "name_ml"
+  | "piece_type"
+  | "cut_quantity"
+  | "fabric_layer"
+  | "fold_requirement"
+  | "grainline"
+  | "seam_allowance"
+  | "hem_allowance"
+  | "allowance_unit"
+  | "drafting_rule_ref"
+  | "diagram_config"
+  | "notes"
+  | "sort_order"
+>;
+type DraftingRuleRow = Pick<
+  Database["public"]["Tables"]["garment_drafting_rules"]["Row"],
+  | "id"
+  | "model_id"
+  | "model_version"
+  | "piece_id"
+  | "rule_key"
+  | "name_en"
+  | "name_ml"
+  | "target_dimension"
+  | "formula_expression"
+  | "measurement_refs"
+  | "derived_refs"
+  | "unit"
+  | "description_en"
+  | "description_ml"
+  | "sort_order"
+  | "is_enabled"
+>;
+
+type SettingsRow = Pick<
+  Database["public"]["Tables"]["garment_cutting_settings"]["Row"],
+  | "model_id"
+  | "fit_type"
+  | "fabric_type"
+  | "fabric_stretch"
+  | "ease_unit"
+  | "ease_config"
+  | "front_back_distribution"
+  | "shoulder_adjustment"
+  | "armhole_adjustment"
+  | "default_seam_allowance"
+  | "default_hem_allowance"
+  | "lining_config"
+>;
+
+function jsonObject(value: Json): Record<string, Json | undefined> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
 
-function rulesTable() {
-  return (supabase as unknown as {
-    from: (name: "garment_drafting_rules") => ReturnType<typeof supabase.from>;
-  }).from("garment_drafting_rules");
+function toJsonObject(value: object): NonNullable<Json> {
+  const result: Record<string, Json | undefined> = {};
+  for (const [key, child] of Object.entries(value)) {
+    if (child !== undefined) result[key] = toJsonValue(child);
+  }
+  return result;
+}
+
+function toJsonValue(value: unknown): Json {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) return value.map(toJsonValue);
+  if (typeof value === "object") return toJsonObject(value);
+  return null;
 }
 
 function rowToRule(row: DraftingRuleRow): DraftingRule {
@@ -83,7 +115,8 @@ export async function loadDraftingRules(
   modelId: string,
   modelVersion: number,
 ): Promise<{ rules: DraftingRule[]; error: string | null }> {
-  const { data, error } = await rulesTable()
+  const { data, error } = await supabase
+    .from("garment_drafting_rules")
     .select(
       "id, model_id, model_version, piece_id, rule_key, name_en, name_ml, target_dimension, formula_expression, measurement_refs, derived_refs, unit, description_en, description_ml, sort_order, is_enabled",
     )
@@ -96,12 +129,11 @@ export async function loadDraftingRules(
   }
 
   return {
-    rules: ((data ?? []) as unknown as DraftingRuleRow[]).map(rowToRule),
+    rules: (data ?? []).map(rowToRule),
     error: null,
   };
 }
 
-// Replace saveDraftingRules in src/lib/cutting/store.ts
 export async function saveDraftingRules(
   modelId: string,
   modelVersion: number,
@@ -127,7 +159,7 @@ export async function saveDraftingRules(
       is_enabled: rule.isEnabled,
     }));
 
-    const { error: upsertError } = await rulesTable().upsert(rows as never, {
+    const { error: upsertError } = await supabase.from("garment_drafting_rules").upsert(rows, {
       onConflict: "id",
     });
     if (upsertError) return { ok: false, error: upsertError.message };
@@ -135,7 +167,8 @@ export async function saveDraftingRules(
 
   // Delete only rows that were removed from the list
   const keepIds = rules.map((r) => r.id);
-  const deleteQuery = rulesTable()
+  const deleteQuery = supabase
+    .from("garment_drafting_rules")
     .delete()
     .eq("model_id", modelId)
     .eq("model_version", modelVersion);
@@ -147,33 +180,6 @@ export async function saveDraftingRules(
 
   if (deleteError) return { ok: false, error: deleteError.message };
   return { ok: true };
-}
-
-interface SettingsRow {
-  model_id: string;
-  fit_type: string;
-  fabric_type: string;
-  fabric_stretch: string;
-  ease_unit: string;
-  ease_config: CuttingSettings["easeConfig"];
-  front_back_distribution: CuttingSettings["frontBackDistribution"];
-  shoulder_adjustment: number;
-  armhole_adjustment: number;
-  default_seam_allowance: number;
-  default_hem_allowance: number;
-  lining_config: CuttingSettings["liningConfig"];
-}
-
-function piecesTable() {
-  return (supabase as unknown as {
-    from: (name: "garment_pattern_pieces") => ReturnType<typeof supabase.from>;
-  }).from("garment_pattern_pieces");
-}
-
-function settingsTable() {
-  return (supabase as unknown as {
-    from: (name: "garment_cutting_settings") => ReturnType<typeof supabase.from>;
-  }).from("garment_cutting_settings");
 }
 
 function rowToPiece(row: PieceRow): PatternPiece {
@@ -191,7 +197,7 @@ function rowToPiece(row: PieceRow): PatternPiece {
     seamAllowance: Number(row.seam_allowance),
     hemAllowance: Number(row.hem_allowance),
     allowanceUnit: row.allowance_unit as AllowanceUnit,
-    diagramConfig: row.diagram_config ?? {},
+    diagramConfig: jsonObject(row.diagram_config) ?? {},
     notes: row.notes ?? "",
     sortOrder: row.sort_order,
   };
@@ -200,23 +206,39 @@ function rowToPiece(row: PieceRow): PatternPiece {
 }
 
 function rowToSettings(row: SettingsRow): CuttingSettings {
+  const easeConfig = jsonObject(row.ease_config) ?? {};
+  const distribution = jsonObject(row.front_back_distribution) ?? {};
+  const lining = jsonObject(row.lining_config) ?? {};
+
   return {
     modelId: row.model_id,
     fitType: row.fit_type as FitType,
     fabricType: row.fabric_type ?? "",
     fabricStretch: row.fabric_stretch as FabricStretch,
     easeUnit: row.ease_unit as AllowanceUnit,
-    easeConfig: row.ease_config ?? {},
-    frontBackDistribution: row.front_back_distribution ?? {},
+    easeConfig: {
+      ...(typeof easeConfig["bust"] === "number" ? { bust: easeConfig["bust"] } : {}),
+      ...(typeof easeConfig["waist"] === "number" ? { waist: easeConfig["waist"] } : {}),
+      ...(typeof easeConfig["hip"] === "number" ? { hip: easeConfig["hip"] } : {}),
+      ...(typeof easeConfig["sleeve"] === "number" ? { sleeve: easeConfig["sleeve"] } : {}),
+    },
+    frontBackDistribution: {
+      ...(typeof distribution["frontShare"] === "number"
+        ? { frontShare: distribution["frontShare"] }
+        : {}),
+      ...(typeof distribution["backShare"] === "number"
+        ? { backShare: distribution["backShare"] }
+        : {}),
+    },
     shoulderAdjustment: Number(row.shoulder_adjustment ?? 0),
     armholeAdjustment: Number(row.armhole_adjustment ?? 0),
     defaultSeamAllowance: Number(row.default_seam_allowance ?? 0.5),
     defaultHemAllowance: Number(row.default_hem_allowance ?? 1.0),
-    liningConfig: row.lining_config ?? {
-      required: false,
-      type: "",
-      fullLength: true,
-      notes: "",
+    liningConfig: {
+      required: typeof lining["required"] === "boolean" ? lining["required"] : false,
+      type: typeof lining["type"] === "string" ? lining["type"] : "",
+      fullLength: typeof lining["fullLength"] === "boolean" ? lining["fullLength"] : true,
+      notes: typeof lining["notes"] === "string" ? lining["notes"] : "",
     },
   };
 }
@@ -224,15 +246,16 @@ function rowToSettings(row: SettingsRow): CuttingSettings {
 export async function loadSmartCutting(
   modelId: string,
 ): Promise<{ pieces: PatternPiece[]; settings: CuttingSettings; error: string | null }> {
-  loadSmartCutting
-   const [piecesRes, settingsRes] = await Promise.all([
-    piecesTable()
+  const [piecesRes, settingsRes] = await Promise.all([
+    supabase
+      .from("garment_pattern_pieces")
       .select(
         "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
       )
       .eq("model_id", modelId)
       .order("sort_order", { ascending: true }),
-    settingsTable()
+    supabase
+      .from("garment_cutting_settings")
       .select(
         "model_id, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
       )
@@ -248,8 +271,8 @@ export async function loadSmartCutting(
     };
   }
 
-  const pieceRows = (piecesRes.data ?? []) as unknown as PieceRow[];
-  const settingsRow = settingsRes.data as unknown as SettingsRow | null;
+  const pieceRows = piecesRes.data ?? [];
+  const settingsRow = settingsRes.data;
 
   return {
     pieces: pieceRows.map(rowToPiece),
@@ -269,24 +292,24 @@ export async function saveSmartCutting(
     fabric_type: settings.fabricType.trim(),
     fabric_stretch: settings.fabricStretch,
     ease_unit: settings.easeUnit,
-    ease_config: settings.easeConfig as unknown as NonNullable<Json>,
-    front_back_distribution: settings.frontBackDistribution as unknown as NonNullable<Json>,
+    ease_config: toJsonObject(settings.easeConfig),
+    front_back_distribution: toJsonObject(settings.frontBackDistribution),
     shoulder_adjustment: settings.shoulderAdjustment,
     armhole_adjustment: settings.armholeAdjustment,
     default_seam_allowance: settings.defaultSeamAllowance,
     default_hem_allowance: settings.defaultHemAllowance,
-    lining_config: settings.liningConfig as unknown as NonNullable<Json>,
+    lining_config: toJsonObject(settings.liningConfig),
   };
 
-  const { error: settingsError } = await settingsTable().upsert(settingsPayload as never, {
+  const { error: settingsError } = await supabase
+    .from("garment_cutting_settings")
+    .upsert(settingsPayload, {
     onConflict: "model_id",
   });
   if (settingsError) return { ok: false, error: settingsError.message };
 
-  
-// Replace the pieces delete+insert block inside saveSmartCutting
-if (pieces.length > 0) {
-  const rows = pieces.map((piece, index) => ({
+  if (pieces.length > 0) {
+    const rows = pieces.map((piece, index) => ({
     id: piece.id,
     model_id: modelId,
     code: piece.code.trim().toUpperCase(),
@@ -301,25 +324,28 @@ if (pieces.length > 0) {
     hem_allowance: piece.hemAllowance,
     allowance_unit: piece.allowanceUnit,
     drafting_rule_ref: piece.draftingRuleRef ?? null,
-    diagram_config: piece.diagramConfig as unknown as NonNullable<Json>,
+    diagram_config: toJsonObject(piece.diagramConfig),
     notes: piece.notes.trim(),
     sort_order: index,
   }));
 
-  const { error: upsertError } = await piecesTable().upsert(rows as never, {
-    onConflict: "id",
-  });
-  if (upsertError) return { ok: false, error: upsertError.message };
-}
+    const { error: upsertError } = await supabase
+      .from("garment_pattern_pieces")
+      .upsert(rows, { onConflict: "id" });
+    if (upsertError) return { ok: false, error: upsertError.message };
+  }
 
-const keepPieceIds = pieces.map((p) => p.id);
-const deletePiecesQuery = piecesTable().delete().eq("model_id", modelId);
-const { error: deletePiecesError } =
-  keepPieceIds.length > 0
-    ? await deletePiecesQuery.not("id", "in", `(${keepPieceIds.join(",")})`)
-    : await deletePiecesQuery;
+  const keepPieceIds = pieces.map((piece) => piece.id);
+  const deletePiecesQuery = supabase
+    .from("garment_pattern_pieces")
+    .delete()
+    .eq("model_id", modelId);
+  const { error: deletePiecesError } =
+    keepPieceIds.length > 0
+      ? await deletePiecesQuery.not("id", "in", `(${keepPieceIds.join(",")})`)
+      : await deletePiecesQuery;
 
-if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
+  if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
   return { ok: true };
 }
 
