@@ -1,4 +1,7 @@
+import { useState } from "react";
+
 import { MeasurementChecklist } from "@/components/garments/measurement-checklist";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bi } from "@/lib/bilingual";
 import {
@@ -9,7 +12,9 @@ import {
   GENDERS,
   type DesignPart,
   type GarmentModel,
+  type VersionEntry,
 } from "@/lib/garment-models";
+
 
 function designLabel(part: DesignPart): string {
   return part.designType === CUSTOM_DESIGN ? part.designName || CUSTOM_DESIGN : part.designType;
@@ -38,16 +43,23 @@ const TAB_CLASS = "h-auto min-w-0 flex-col gap-0 px-1 py-1.5 whitespace-normal";
 
 /** One model as the customer, the measurement expert and the tailor will each see it. */
 export function ModelPreview({ model }: { model: GarmentModel }) {
-  const category = categoryOf(model.category);
-  const gender = GENDERS.find((item) => item.id === model.gender);
-  const ageGroup = AGE_GROUPS.find((item) => item.id === model.ageGroup);
-  const chosenParts = model.designParts.filter((part) => part.designType);
+  const [selectedVersion, setSelectedVersion] = useState<VersionEntry | null>(null);
+  const shown: GarmentModel = selectedVersion?.snapshot
+    ? { ...selectedVersion.snapshot, history: model.history }
+    : model;
+  const snapshots = [...model.history].reverse().filter((entry) => entry.snapshot);
+
+  const category = categoryOf(shown.category);
+  const gender = GENDERS.find((item) => item.id === shown.gender);
+  const ageGroup = AGE_GROUPS.find((item) => item.id === shown.ageGroup);
+  const chosenParts = shown.designParts.filter((part) => part.designType);
   const otherViews = [
-    { src: model.images.front, label: "Front view" },
-    { src: model.images.back, label: "Back view" },
-    { src: model.images.side, label: "Side view" },
+    { src: shown.images.front, label: "Front view" },
+    { src: shown.images.back, label: "Back view" },
+    { src: shown.images.side, label: "Side view" },
   ].filter((image) => image.src);
-  const { fabric, cutting, stitching, attachments, additionalNotes } = model.production;
+  const { fabric, cutting, stitching, attachments, additionalNotes } = shown.production;
+
 
   return (
     <Tabs defaultValue="customer">
