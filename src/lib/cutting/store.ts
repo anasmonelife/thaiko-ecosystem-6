@@ -32,6 +32,110 @@ interface PieceRow {
   notes: string;
   sort_order: number;
 }
+interface DraftingRuleRow {
+  id: string;
+  model_id: string;
+  model_version: number;
+  piece_id: string;
+  rule_key: string;
+  name_en: string;
+  name_ml: string;
+  target_dimension: string;
+  formula_expression: string;
+  measurement_refs: string[];
+  derived_refs: string[];
+  unit: string;
+  description_en: string;
+  description_ml: string;
+  sort_order: number;
+  is_enabled: boolean;
+}
+
+function rulesTable() {
+  return (supabase as unknown as {
+    from: (name: "garment_drafting_rules") => ReturnType<typeof supabase.from>;
+  }).from("garment_drafting_rules");
+}
+
+function rowToRule(row: DraftingRuleRow): DraftingRule {
+  return {
+    id: row.id,
+    modelId: row.model_id,
+    modelVersion: row.model_version,
+    pieceId: row.piece_id,
+    ruleKey: row.rule_key,
+    nameEn: row.name_en,
+    nameMl: row.name_ml,
+    targetDimension: row.target_dimension,
+    expression: row.formula_expression,
+    measurementRefs: row.measurement_refs ?? [],
+    derivedRefs: row.derived_refs ?? [],
+    unit: row.unit as AllowanceUnit,
+    descriptionEn: row.description_en ?? "",
+    descriptionMl: row.description_ml ?? "",
+    sortOrder: row.sort_order,
+    isEnabled: row.is_enabled,
+  };
+}
+
+export async function loadDraftingRules(
+  modelId: string,
+  modelVersion: number,
+): Promise<{ rules: DraftingRule[]; error: string | null }> {
+  const { data, error } = await rulesTable()
+    .select(
+      "id, model_id, model_version, piece_id, rule_key, name_en, name_ml, target_dimension, formula_expression, measurement_refs, derived_refs, unit, description_en, description_ml, sort_order, is_enabled",
+    )
+    .eq("model_id", modelId)
+    .eq("model_version", modelVersion)
+    .order("sort_order", { ascending: true });
+
+  if (error) {
+    return { rules: [], error: error.message };
+  }
+
+  return {
+    rules: ((data ?? []) as unknown as DraftingRuleRow[]).map(rowToRule),
+    error: null,
+  };
+}
+
+export async function saveDraftingRules(
+  modelId: string,
+  modelVersion: number,
+  rules: readonly DraftingRule[],
+): Promise<{ ok: boolean; error?: string }> {
+  const { error: deleteError } = await rulesTable()
+    .delete()
+    .eq("model_id", modelId)
+    .eq("model_version", modelVersion);
+  if (deleteError) return { ok: false, error: deleteError.message };
+
+  if (rules.length > 0) {
+    const rows = rules.map((rule, index) => ({
+      id: rule.id,
+      model_id: modelId,
+      model_version: modelVersion,
+      piece_id: rule.pieceId,
+      rule_key: rule.ruleKey.trim().toUpperCase(),
+      name_en: rule.nameEn.trim(),
+      name_ml: rule.nameMl.trim(),
+      target_dimension: rule.targetDimension.trim(),
+      formula_expression: rule.expression.trim(),
+      measurement_refs: rule.measurementRefs,
+      derived_refs: rule.derivedRefs,
+      unit: rule.unit,
+      description_en: rule.descriptionEn.trim(),
+      description_ml: rule.descriptionMl.trim(),
+      sort_order: index,
+      is_enabled: rule.isEnabled,
+    }));
+    const { error: insertError } = await rulesTable().insert(rows as never);
+    if (insertError) return { ok: false, error: insertError.message };
+  }
+
+  return { ok: true };
+}
 
 interface SettingsRow {
   model_id: string;
