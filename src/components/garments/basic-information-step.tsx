@@ -23,11 +23,19 @@ import {
   type ModelImages,
 } from "@/lib/garment-models";
 
+interface CategoryOption {
+  id: string;
+  name_en: string;
+  name_ml: string;
+  code_prefix: string;
+}
+
 interface SubcategoryOption {
   id: string;
   name_en: string;
   name_ml: string;
 }
+
 
 const NONE_VALUE = "__none__";
 
@@ -48,7 +56,27 @@ export function BasicInformationStep({
   /** Codes of every other model, used to pick the next free code. */
   otherCodes: readonly string[];
 }) {
+    const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>(
+    CATEGORIES.map((c) => ({ id: c.id, name_en: c.en, name_ml: c.ml, code_prefix: c.codePrefix })),
+  );
   const [subcategories, setSubcategories] = useState<SubcategoryOption[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("garment_categories")
+        .select("id, name_en, name_ml, code_prefix")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("name_en", { ascending: true });
+      if (!active || error || !data || data.length === 0) return;
+      setCategoryOptions(data);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -72,10 +100,24 @@ export function BasicInformationStep({
 
   function changeCategory(value: string) {
     const category = value as CategoryId;
-    // A model that was never published takes a code that matches its category.
-    const code = model.publishedVersion === 0 ? generateModelCode(category, otherCodes) : model.code;
+    const selected = categoryOptions.find((item) => item.id === value);
+    let code = model.code;
+    if (model.publishedVersion === 0) {
+      if (selected?.code_prefix) {
+        const prefix = `THK-${selected.code_prefix}-`;
+        const highest = otherCodes
+          .filter((c) => c.startsWith(prefix))
+          .map((c) => Number(c.slice(prefix.length)))
+          .filter((v) => Number.isInteger(v))
+          .reduce((max, v) => Math.max(max, v), 0);
+        code = `${prefix}${String(highest + 1).padStart(4, "0")}`;
+      } else {
+        code = generateModelCode(category, otherCodes);
+      }
+    }
     onChange({ ...model, category, subcategory: "", code });
   }
+
 
   return (
     <div className="space-y-4">
