@@ -97,11 +97,7 @@ export function ModelWizard({
     enableBeforeUnload: dirty,
   });
 
-  function updateModel(next: GarmentModel) {
-    setModel(next);
-    setDirty(true);
-  }
-
+  
   const otherCodes = useMemo(
     () => models.filter((item) => item.id !== model.id).map((item) => item.code),
     [models, model.id],
