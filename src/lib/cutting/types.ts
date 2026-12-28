@@ -113,18 +113,139 @@ export interface CuttingSettings {
 }
 
 /** Reserved extensible types for Phase 2 (Drafting Rules) & Phase 3 (Calculation Engine). */
+export const TARGET_DIMENSIONS = [
+  { id: "pattern_width", ml: "പാറ്റേൺ വീതി", en: "Pattern Width" },
+  { id: "pattern_length", ml: "പാറ്റേൺ നീളം", en: "Pattern Length" },
+  { id: "shoulder_width", ml: "ഷോൾഡർ വീതി", en: "Shoulder Width" },
+  { id: "neck_width", ml: "കഴുത്ത് വീതി", en: "Neck Width" },
+  { id: "neck_depth", ml: "കഴുത്ത് ആഴം", en: "Neck Depth" },
+  { id: "armhole_depth", ml: "കൈക്കുഴി ആഴം", en: "Armhole Depth" },
+  { id: "sleeve_width", ml: "കൈ വീതി", en: "Sleeve Width" },
+  { id: "sleeve_length", ml: "കൈ നീളം", en: "Sleeve Length" },
+  { id: "bottom_width", ml: "ബോട്ടം വീതി", en: "Bottom Width" },
+  { id: "custom", ml: "മറ്റുള്ളവ", en: "Custom Dimension" },
+] as const;
+
 export interface DraftingRule {
   id: string;
   modelId: string;
+  modelVersion: number;
   pieceId: string;
+  ruleKey: string;
+  nameMl: string;
+  nameEn: string;
   targetDimension: string;
   expression: string;
+  measurementRefs: string[];
+  derivedRefs: string[];
   unit: AllowanceUnit;
-  condition?: string;
   descriptionMl: string;
   descriptionEn: string;
   sortOrder: number;
+  isEnabled: boolean;
 }
+
+export function blankDraftingRule(
+  modelId: string,
+  modelVersion: number,
+  pieceId: string,
+  newId: () => string,
+  sortOrder: number,
+  unit: AllowanceUnit = "inch",
+): DraftingRule {
+  return {
+    id: newId(),
+    modelId,
+    modelVersion,
+    pieceId,
+    ruleKey: "",
+    nameMl: "",
+    nameEn: "",
+    targetDimension: "pattern_width",
+    expression: "",
+    measurementRefs: [],
+    derivedRefs: [],
+    unit,
+    descriptionMl: "",
+    descriptionEn: "",
+    sortOrder,
+    isEnabled: true,
+  };
+}
+
+export function validateDraftingRule(
+  rule: DraftingRule,
+  existingKeys: readonly string[] = [],
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const key = rule.ruleKey.trim().toUpperCase();
+
+  if (!key) {
+    issues.push({
+      field: "ruleKey",
+      ml: "റൂൾ കോഡ് (Rule Key) നൽകുക",
+      en: "Enter a rule key",
+    });
+  } else if (!/^[A-Z][A-Z0-9_]{1,40}$/.test(key)) {
+    issues.push({
+      field: "ruleKey",
+      ml: "റൂൾ കോഡ് അക്ഷരത്തിൽ തുടങ്ങി അക്ഷരങ്ങൾ, അക്കങ്ങൾ, '_' മാത്രം ഉപയോഗിക്കുക",
+      en: "Rule key must start with a letter and use A-Z, 0-9, or '_'",
+    });
+  } else if (existingKeys.some((k) => k.trim().toUpperCase() === key)) {
+    issues.push({
+      field: "ruleKey",
+      ml: "ഈ റൂൾ കോഡ് ഇതിനകം ഉപയോഗിച്ചിട്ടുണ്ട്",
+      en: "This rule key is already used in this version",
+    });
+  }
+
+  if (!rule.nameEn.trim()) {
+    issues.push({
+      field: "nameEn",
+      ml: "ഇംഗ്ലീഷ് പേര് നൽകുക",
+      en: "Enter the English rule name",
+    });
+  }
+  if (!rule.nameMl.trim()) {
+    issues.push({
+      field: "nameMl",
+      ml: "മലയാളം പേര് നൽകുക",
+      en: "Enter the Malayalam rule name",
+    });
+  }
+  if (!rule.targetDimension.trim()) {
+    issues.push({
+      field: "targetDimension",
+      ml: "ടാർഗെറ്റ് അളവ് തിരഞ്ഞെടുക്കുക",
+      en: "Select a target dimension",
+    });
+  }
+  if (!rule.expression.trim()) {
+    issues.push({
+      field: "expression",
+      ml: "ഫോർമുല നൽകുക",
+      en: "Enter a formula expression",
+    });
+  }
+
+  return issues;
+}
+
+export function reorderDraftingRules(
+  list: readonly DraftingRule[],
+  from: number,
+  to: number,
+): DraftingRule[] {
+  const next = [...list];
+  if (from < 0 || from >= next.length || to < 0 || to >= next.length || from === to) {
+    return next;
+  }
+  const [moved] = next.splice(from, 1);
+  if (moved !== undefined) next.splice(to, 0, moved);
+  return next.map((item, index) => ({ ...item, sortOrder: index }));
+}
+
 
 export interface MeasurementSnapshot {
   unit: AllowanceUnit;
