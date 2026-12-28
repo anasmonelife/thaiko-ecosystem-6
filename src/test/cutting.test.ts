@@ -10,7 +10,7 @@ import {
   updatePatternPiece,
   validatePatternPiece,
 } from "@/lib/cutting/types";
-
+ 
 describe("Smart Cutting pattern pieces", () => {
   const makeId = () => {
     let i = 0;
