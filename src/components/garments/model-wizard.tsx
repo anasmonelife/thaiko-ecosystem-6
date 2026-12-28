@@ -122,7 +122,7 @@ export function ModelWizard({
     setSaving(true);
     const saved = await upsertGarmentModel(next);
     setSaving(false);
-    if (!saved) {
+        if (!saved) {
       toast.error(
         bi(
           "ഡാറ്റാബേസിലേക്ക് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക",
@@ -131,7 +131,11 @@ export function ModelWizard({
       );
       return;
     }
-  
+    setDirty(false);
+    toast.success(message);
+    await navigate({ to: "/models" });
+  }
+
   }
 
   const now = () => new Date().toISOString();
