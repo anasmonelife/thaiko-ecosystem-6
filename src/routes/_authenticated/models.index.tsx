@@ -529,36 +529,49 @@ function ModelCard({
             </Button>
           </div>
         ) : null}
-        <div className="mt-auto grid grid-cols-4 gap-1.5 pt-1">
-          <button type="button" onClick={onView} aria-label={`View ${label}`} className={actionClass}>
-            <Eye className="size-4" />
-          </button>
-          <Link
-            to="/models/$modelId"
-            params={{ modelId: model.id }}
-            aria-label={`Edit ${label}`}
-            className={actionClass}
-          >
-            <Pencil className="size-4" />
-          </Link>
-          <button
-            type="button"
-            onClick={onDuplicate}
-            aria-label={`Duplicate ${label}`}
-            className={actionClass}
-          >
-            <Copy className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete ${label}`}
-            className={cn(actionClass, "text-destructive")}
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      </div>
-    </li>
-  );
-}
+               {canManage ? (
+          <div className="mt-auto grid grid-cols-4 gap-1.5 pt-1">
+            <button type="button" onClick={onView} aria-label={`View ${label}`} className={actionClass}>
+              <Eye className="size-4" />
+            </button>
+            <Link
+              to="/models/$modelId"
+              params={{ modelId: model.id }}
+              aria-label={`Edit ${label}`}
+              className={actionClass}
+            >
+              <Pencil className="size-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={onDuplicate}
+              aria-label={`Duplicate ${label}`}
+              className={actionClass}
+            >
+              <Copy className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`Delete ${label}`}
+              className={cn(actionClass, "text-destructive")}
+            >
+              <Trash2 className="size-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="mt-auto grid grid-cols-2 gap-1.5 pt-1">
+            <button type="button" onClick={onView} aria-label={`View ${label}`} className={actionClass}>
+              <Eye className="size-4" />
+            </button>
+            <Link
+              to="/models/$modelId"
+              params={{ modelId: model.id }}
+              aria-label={`Open ${label}`}
+              className={actionClass}
+            >
+              <span className="text-xs font-medium">{bi("തുറക്കുക", "Open")}</span>
+            </Link>
+          </div>
+        )}
+
