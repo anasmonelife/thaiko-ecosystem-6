@@ -107,8 +107,9 @@ function CategoriesPage() {
       setFailed(true);
       return;
     }
-    setRows((catRes.data ?? []) as unknown as CategoryRow[]);
-    setSubcategories((subRes.data ?? []) as unknown as SubcategoryRow[]);
+       setRows(catRes.data ?? []);
+    setSubcategories(subRes.data ?? []);
+
   }, []);
 
   useEffect(() => {
