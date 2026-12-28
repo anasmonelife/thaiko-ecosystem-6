@@ -204,10 +204,7 @@ const cuttingReadOnly = !canApprove && model.status === "published";
     await navigate({ to: "/models" });
   }
 
-    setDirty(false);
-    toast.success(message);
-    await navigate({ to: "/models" });
-  }
+  
 
   
 
