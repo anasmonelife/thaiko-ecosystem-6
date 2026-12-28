@@ -435,6 +435,17 @@ export function SmartCuttingStep({
                       liningConfig: { ...settings.liningConfig, fullLength },
                     })
                   }
+                        <DraftingRulesEditor
+        modelId={modelId}
+        modelVersion={modelVersion}
+        pieces={pieces}
+        measurements={measurements}
+        rules={rules}
+        readOnly={readOnly}
+        defaultUnit={settings.easeUnit}
+        onRulesChange={onRulesChange}
+      />
+
                 />
               </div>
             </div>
