@@ -435,7 +435,15 @@ export function SmartCuttingStep({
                       liningConfig: { ...settings.liningConfig, fullLength },
                     })
                   }
-                        <DraftingRulesEditor
+                      
+
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </SectionCard>
+        <DraftingRulesEditor
         modelId={modelId}
         modelVersion={modelVersion}
         pieces={pieces}
@@ -445,13 +453,6 @@ export function SmartCuttingStep({
         defaultUnit={settings.easeUnit}
         onRulesChange={onRulesChange}
       />
-
-                />
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </SectionCard>
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
