@@ -61,19 +61,28 @@ import {
 
 export function SmartCuttingStep({
   modelId,
+  modelVersion,
+  measurements,
   pieces,
   settings,
+  rules,
   readOnly,
   onPiecesChange,
   onSettingsChange,
+  onRulesChange,
 }: {
   modelId: string;
+  modelVersion: number;
+  measurements: MeasurementPoint[];
   pieces: PatternPiece[];
   settings: CuttingSettings;
+  rules: DraftingRule[];
   readOnly: boolean;
   onPiecesChange: (pieces: PatternPiece[]) => void;
   onSettingsChange: (settings: CuttingSettings) => void;
+  onRulesChange: (rules: DraftingRule[]) => void;
 }) {
+
   const [editing, setEditing] = useState<{ piece: PatternPiece; isNew: boolean } | null>(null);
   const [deleting, setDeleting] = useState<PatternPiece | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
