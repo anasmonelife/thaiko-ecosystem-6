@@ -7,7 +7,7 @@ let forceError: string | null = null;
 
 function createMockQuery() {
   let filters: Array<(row: Row) => boolean> = [];
-  let mode: "select" | "delete" | "upsert" = "select";
+  let mode: "select" | "delete" | "upsert" = "select"; 
   let payload: Row[] = [];
 
   const apply = () => tableRows.filter((row) => filters.every((fn) => fn(row)));
