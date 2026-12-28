@@ -99,6 +99,151 @@ export type Database = {
         }
         Relationships: []
       }
+      garment_cutting_settings: {
+        Row: {
+          armhole_adjustment: number
+          created_at: string
+          default_hem_allowance: number
+          default_seam_allowance: number
+          ease_config: NonNullable<Json>
+          ease_unit: string
+          fabric_stretch: string
+          fabric_type: string
+          fit_type: string
+          front_back_distribution: NonNullable<Json>
+          lining_config: NonNullable<Json>
+          model_id: string
+          shoulder_adjustment: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          armhole_adjustment?: number
+          created_at?: string
+          default_hem_allowance?: number
+          default_seam_allowance?: number
+          ease_config?: NonNullable<Json>
+          ease_unit?: string
+          fabric_stretch?: string
+          fabric_type?: string
+          fit_type?: string
+          front_back_distribution?: NonNullable<Json>
+          lining_config?: NonNullable<Json>
+          model_id: string
+          shoulder_adjustment?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          armhole_adjustment?: number
+          created_at?: string
+          default_hem_allowance?: number
+          default_seam_allowance?: number
+          ease_config?: NonNullable<Json>
+          ease_unit?: string
+          fabric_stretch?: string
+          fabric_type?: string
+          fit_type?: string
+          front_back_distribution?: NonNullable<Json>
+          lining_config?: NonNullable<Json>
+          model_id?: string
+          shoulder_adjustment?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "garment_cutting_settings_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: true
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      garment_drafting_rules: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          derived_refs: string[]
+          description_en: string
+          description_ml: string
+          formula_expression: string
+          id: string
+          is_enabled: boolean
+          measurement_refs: string[]
+          model_id: string
+          model_version: number
+          name_en: string
+          name_ml: string
+          piece_id: string
+          rule_key: string
+          sort_order: number
+          target_dimension: string
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          derived_refs?: string[]
+          description_en?: string
+          description_ml?: string
+          formula_expression: string
+          id?: string
+          is_enabled?: boolean
+          measurement_refs?: string[]
+          model_id: string
+          model_version?: number
+          name_en: string
+          name_ml: string
+          piece_id: string
+          rule_key: string
+          sort_order?: number
+          target_dimension: string
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          derived_refs?: string[]
+          description_en?: string
+          description_ml?: string
+          formula_expression?: string
+          id?: string
+          is_enabled?: boolean
+          measurement_refs?: string[]
+          model_id?: string
+          model_version?: number
+          name_en?: string
+          name_ml?: string
+          piece_id?: string
+          rule_key?: string
+          sort_order?: number
+          target_dimension?: string
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "garment_drafting_rules_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "garment_drafting_rules_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "garment_pattern_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       garment_models: {
         Row: {
           category: string
@@ -138,6 +283,84 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      garment_pattern_pieces: {
+        Row: {
+          allowance_unit: string
+          code: string
+          created_at: string
+          created_by: string | null
+          cut_quantity: number
+          diagram_config: NonNullable<Json>
+          drafting_rule_ref: string | null
+          fabric_layer: string
+          fold_requirement: string
+          grainline: string
+          hem_allowance: number
+          id: string
+          model_id: string
+          name_en: string
+          name_ml: string
+          notes: string
+          piece_type: string
+          seam_allowance: number
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowance_unit?: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          cut_quantity?: number
+          diagram_config?: NonNullable<Json>
+          drafting_rule_ref?: string | null
+          fabric_layer?: string
+          fold_requirement?: string
+          grainline?: string
+          hem_allowance?: number
+          id?: string
+          model_id: string
+          name_en: string
+          name_ml: string
+          notes?: string
+          piece_type: string
+          seam_allowance?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          allowance_unit?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          cut_quantity?: number
+          diagram_config?: NonNullable<Json>
+          drafting_rule_ref?: string | null
+          fabric_layer?: string
+          fold_requirement?: string
+          grainline?: string
+          hem_allowance?: number
+          id?: string
+          model_id?: string
+          name_en?: string
+          name_ml?: string
+          notes?: string
+          piece_type?: string
+          seam_allowance?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "garment_pattern_pieces_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       garment_subcategories: {
         Row: {
