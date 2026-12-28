@@ -67,10 +67,11 @@ export function refreshGarmentModels(): Promise<void> {
       emit({ ...snapshot, loaded: true });
       return;
     }
-    emit({
-      models: ((data ?? []) as unknown as GarmentModelRow[]).map((row) => row.data),
+        emit({
+      models: (data ?? []).map((row) => row.data as unknown as GarmentModel),
       loaded: true,
     });
+
   })();
 
   return loading;
