@@ -226,16 +226,20 @@ function ModelLibraryPage() {
 
   return (
     <>
-      <PageHeader
+           <PageHeader
         title="വസ്ത്ര മോഡലുകൾ"
-        subtitle={`Garment Model Library · ${models.length} models`}
-        action={
-          <Button asChild size="lg">
-            <Link to="/models/new">
-              <Plus className="size-5" /> {bi("പുതിയ മോഡൽ", "New Model")}
-            </Link>
-          </Button>
-        }
+        subtitle={`Garment Model Library · ${accessible.length} models`}
+        {...(canManage
+          ? {
+              action: (
+                <Button asChild size="lg">
+                  <Link to="/models/new">
+                    <Plus className="size-5" /> {bi("പുതിയ മോഡൽ", "New Model")}
+                  </Link>
+                </Button>
+              ),
+            }
+          : {})}
       />
 
       <div className="space-y-3">
@@ -264,10 +268,12 @@ function ModelLibraryPage() {
             <SelectContent>
               <SelectItem value={ALL}>എല്ലാ വിഭാഗങ്ങളും · All categories</SelectItem>
               {CATEGORIES.map((item) => (
+                             {categoryOptions.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.ml} · {item.en}
                 </SelectItem>
               ))}
+
             </SelectContent>
           </Select>
           <div
