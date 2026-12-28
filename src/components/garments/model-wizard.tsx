@@ -276,10 +276,11 @@ const cuttingReadOnly = !canApprove && model.status === "published";
       ) : null}
 
       <nav aria-label="Steps">
-        <ol className="grid grid-cols-5 gap-1.5">
+               <ol className="grid grid-cols-6 gap-1.5">
           {STEPS.map((item) => {
             const active = item.id === step;
-            const complete = item.id === 5 ? issues.length === 0 : !issues.some((issue) => issue.step === item.id);
+            const complete = item.id === 6 ? issues.length === 0 : !issues.some((issue) => issue.step === item.id);
+
             return (
               <li key={item.id} className="min-w-0">
                 <button
@@ -319,22 +320,30 @@ const cuttingReadOnly = !canApprove && model.status === "published";
       {step === 2 ? <DesignDevelopmentStep model={model} onChange={updateModel} /> : null}
       {step === 3 ? <MeasurementConfigurationStep model={model} onChange={updateModel} /> : null}
       {step === 4 ? <ProductionConfigurationStep model={model} onChange={updateModel} /> : null}
-     {step === 5 ? (
-  <SmartCuttingStep
-    modelId={model.id}
-    pieces={patternPieces}
-    settings={cuttingSettings}
-    readOnly={cuttingReadOnly}
-    onPiecesChange={(next) => {
-      setDirty(true);
-      setPatternPieces(next);
-    }}
-    onSettingsChange={(next) => {
-      setDirty(true);
-      setCuttingSettings(next);
-    }}
-  />
-) : null}
+          {step === 5 ? (
+        <SmartCuttingStep
+          modelId={model.id}
+          modelVersion={model.publishedVersion ?? 0}
+          measurements={model.measurements}
+          pieces={patternPieces}
+          settings={cuttingSettings}
+          rules={draftingRules}
+          readOnly={cuttingReadOnly}
+          onPiecesChange={(next) => {
+            setDirty(true);
+            setPatternPieces(next);
+          }}
+          onSettingsChange={(next) => {
+            setDirty(true);
+            setCuttingSettings(next);
+          }}
+          onRulesChange={(next) => {
+            setDirty(true);
+            setDraftingRules(next);
+          }}
+        />
+      ) : null}
+
 {step === 6 ? (
   <PreviewPublishStep
     model={model}
