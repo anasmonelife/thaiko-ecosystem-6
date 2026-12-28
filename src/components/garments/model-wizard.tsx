@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Save, Send, Undo2, UploadCloud } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -65,6 +65,24 @@ export function ModelWizard({
   const [saving, setSaving] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [dirty, setDirty] = useState(false);
+
+  useBlocker({
+    shouldBlockFn: () =>
+      dirty &&
+      !window.confirm(
+        bi(
+          "മാറ്റങ്ങൾ സേവ് ചെയ്തിട്ടില്ല. ഈ പേജ് വിടണോ?",
+          "You have unsaved changes. Leave this page?",
+        ),
+      ),
+    enableBeforeUnload: dirty,
+  });
+
+  function updateModel(next: GarmentModel) {
+    setModel(next);
+    setDirty(true);
+  }
 
   const otherCodes = useMemo(
     () => models.filter((item) => item.id !== model.id).map((item) => item.code),
@@ -95,6 +113,7 @@ export function ModelWizard({
       );
       return;
     }
+    setDirty(false);
     toast.success(message);
     await navigate({ to: "/models" });
   }
@@ -202,17 +221,20 @@ export function ModelWizard({
         </p>
       </nav>
 
-      {step === 1 ? <BasicInformationStep model={model} onChange={setModel} otherCodes={otherCodes} /> : null}
-      {step === 2 ? <DesignDevelopmentStep model={model} onChange={setModel} /> : null}
-      {step === 3 ? <MeasurementConfigurationStep model={model} onChange={setModel} /> : null}
-      {step === 4 ? <ProductionConfigurationStep model={model} onChange={setModel} /> : null}
+      {step === 1 ? <BasicInformationStep model={model} onChange={updateModel} otherCodes={otherCodes} /> : null}
+      {step === 2 ? <DesignDevelopmentStep model={model} onChange={updateModel} /> : null}
+      {step === 3 ? <MeasurementConfigurationStep model={model} onChange={updateModel} /> : null}
+      {step === 4 ? <ProductionConfigurationStep model={model} onChange={updateModel} /> : null}
       {step === 5 ? (
         <PreviewPublishStep
           model={model}
           issues={issues}
           canPublish={canPublish}
           note={note}
-          onNoteChange={setNote}
+          onNoteChange={(value) => {
+            setNote(value);
+            setDirty(true);
+          }}
           onGoToStep={goTo}
         />
       ) : null}

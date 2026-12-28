@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -91,6 +92,9 @@ function ModelLibraryPage() {
   const [text, setText] = useState(search.q ?? "");
   const [viewing, setViewing] = useState<GarmentModel | null>(null);
   const [deleting, setDeleting] = useState<GarmentModel | null>(null);
+  const [returning, setReturning] = useState<GarmentModel | null>(null);
+  const [returnReason, setReturnReason] = useState("");
+  const [returnBusy, setReturnBusy] = useState(false);
 
   const category = search.category ?? "";
   const status = search.status ?? "";
@@ -154,11 +158,24 @@ function ModelLibraryPage() {
     }
   }
 
-  async function handleReturn(model: GarmentModel) {
-    if (await upsertGarmentModel(saveAsDraft(model, new Date().toISOString()))) {
+  async function handleReturn() {
+    if (!returning || returnBusy) return;
+    setReturnBusy(true);
+    try {
+      const saved = await upsertGarmentModel(
+        saveAsDraft(returning, new Date().toISOString(), returnReason),
+      );
+      if (!saved) {
+        toast.error(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കാൻ കഴിഞ്ഞില്ല", "Could not return model to draft"));
+        return;
+      }
       toast.success(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കി", "Returned to draft"));
-    } else {
+      setReturning(null);
+      setReturnReason("");
+    } catch {
       toast.error(bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കാൻ കഴിഞ്ഞില്ല", "Could not return model to draft"));
+    } finally {
+      setReturnBusy(false);
     }
   }
 
@@ -322,7 +339,12 @@ function ModelLibraryPage() {
                 canApprove && model.status === "pending_approval" ? () => handleApprove(model) : null
               }
               onReturn={
-                canApprove && model.status === "pending_approval" ? () => handleReturn(model) : null
+                canApprove && model.status === "pending_approval"
+                  ? () => {
+                      setReturnReason("");
+                      setReturning(model);
+                    }
+                  : null
               }
             />
           ))}
@@ -353,6 +375,45 @@ function ModelLibraryPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>{bi("വേണ്ട", "Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete}>{bi("നീക്കുക", "Delete")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={returning !== null}
+        onOpenChange={(open) => {
+          if (!open && !returnBusy) {
+            setReturning(null);
+            setReturnReason("");
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{bi("ഡ്രാഫ്റ്റിലേക്ക് മടക്കണോ?", "Return model to draft?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {returning?.name} ({returning?.code}) — വേണമെങ്കിൽ കാരണം രേഖപ്പെടുത്താം · Optionally add a
+              note explaining what should be changed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Textarea
+            rows={3}
+            value={returnReason}
+            onChange={(event) => setReturnReason(event.target.value)}
+            aria-label={bi("മടക്കാനുള്ള കാരണം", "Return reason")}
+            placeholder="കാരണം (Optional reason)"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={returnBusy}>{bi("വേണ്ട", "Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={returnBusy}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleReturn();
+              }}
+            >
+              {returnBusy ? bi("സേവ് ചെയ്യുന്നു…", "Saving…") : bi("മടക്കുക", "Return")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -4,6 +4,16 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { LoadError, PageHeader } from "@/components/page-header";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,7 +53,6 @@ function toSlug(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-// Update Route definition (line 46)
 export const Route = createFileRoute("/_authenticated/categories")({
   beforeLoad: ({ context }) => {
     if (!canManageGarmentModels(context.me.roles)) throw redirect({ to: "/dashboard" });
@@ -56,7 +65,6 @@ export const Route = createFileRoute("/_authenticated/categories")({
   }),
   component: CategoriesPage,
 });
-
 
 function CategoriesPage() {
   const { me } = Route.useRouteContext();
@@ -76,6 +84,9 @@ function CategoriesPage() {
   const [subMl, setSubMl] = useState("");
   const [subEn, setSubEn] = useState("");
   const [savingSub, setSavingSub] = useState(false);
+  const [deletingCat, setDeletingCat] = useState<CategoryRow | null>(null);
+  const [deletingSub, setDeletingSub] = useState<SubcategoryRow | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,15 +158,31 @@ function CategoriesPage() {
     );
   }
 
-  async function handleDelete(row: CategoryRow) {
-    const { error } = await table("garment_categories").delete().eq("id", row.id);
-    if (error) {
+  async function handleDelete(row: CategoryRow): Promise<boolean> {
+    try {
+      const { error } = await table("garment_categories").delete().eq("id", row.id);
+      if (error) {
+        toast.error("വിഭാഗം നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not delete category)");
+        return false;
+      }
+      setRows((prev) => prev.filter((item) => item.id !== row.id));
+      setSubcategories((prev) => prev.filter((item) => item.category_id !== row.id));
+      toast.success("വിഭാഗം നീക്കം ചെയ്തു (Category deleted)");
+      return true;
+    } catch {
       toast.error("വിഭാഗം നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not delete category)");
-      return;
+      return false;
     }
-    setRows((prev) => prev.filter((item) => item.id !== row.id));
-    setSubcategories((prev) => prev.filter((item) => item.category_id !== row.id));
-    toast.success("വിഭാഗം നീക്കം ചെയ്തു (Category deleted)");
+  }
+
+  async function confirmDeleteCategory() {
+    if (!deletingCat || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      if (await handleDelete(deletingCat)) setDeletingCat(null);
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   async function handleAddSub(event: FormEvent<HTMLFormElement>, categoryId: string) {
@@ -198,14 +225,30 @@ function CategoriesPage() {
     );
   }
 
-  async function handleDeleteSub(sub: SubcategoryRow) {
-    const { error } = await table("garment_subcategories").delete().eq("id", sub.id);
-    if (error) {
+  async function handleDeleteSub(sub: SubcategoryRow): Promise<boolean> {
+    try {
+      const { error } = await table("garment_subcategories").delete().eq("id", sub.id);
+      if (error) {
+        toast.error("നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not delete sub-category)");
+        return false;
+      }
+      setSubcategories((prev) => prev.filter((item) => item.id !== sub.id));
+      toast.success("സബ് വിഭാഗം നീക്കം ചെയ്തു (Sub-category deleted)");
+      return true;
+    } catch {
       toast.error("നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not delete sub-category)");
-      return;
+      return false;
     }
-    setSubcategories((prev) => prev.filter((item) => item.id !== sub.id));
-    toast.success("സബ് വിഭാഗം നീക്കം ചെയ്തു (Sub-category deleted)");
+  }
+
+  async function confirmDeleteSubcategory() {
+    if (!deletingSub || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      if (await handleDeleteSub(deletingSub)) setDeletingSub(null);
+    } finally {
+      setDeleteBusy(false);
+    }
   }
 
   if (!canEdit) {
@@ -325,7 +368,7 @@ function CategoriesPage() {
                       variant="outline"
                       size="icon"
                       aria-label={`Delete ${row.name_en}`}
-                      onClick={() => void handleDelete(row)}
+                      onClick={() => setDeletingCat(row)}
                     >
                       <Trash2 className="size-4 text-destructive" />
                     </Button>
@@ -372,7 +415,7 @@ function CategoriesPage() {
                                 variant="ghost"
                                 size="icon"
                                 aria-label={`Delete ${sub.name_en}`}
-                                onClick={() => void handleDeleteSub(sub)}
+                                onClick={() => setDeletingSub(sub)}
                               >
                                 <Trash2 className="size-4 text-destructive" />
                               </Button>
@@ -414,6 +457,64 @@ function CategoriesPage() {
           })}
         </div>
       )}
+
+      <AlertDialog
+        open={deletingCat !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) setDeletingCat(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>വിഭാഗം നീക്കണോ? (Delete category?)</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deletingCat?.name_ml} ({deletingCat?.name_en}) ഈ വിഭാഗം നീക്കം ചെയ്യപ്പെടും · This category will
+              be removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteBusy}>വേണ്ട (Cancel)</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteBusy}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteCategory();
+              }}
+            >
+              {deleteBusy ? "നീക്കുന്നു… (Deleting…)" : "നീക്കുക (Delete)"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={deletingSub !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteBusy) setDeletingSub(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>സബ് വിഭാഗം നീക്കണോ? (Delete sub-category?)</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deletingSub?.name_ml} ({deletingSub?.name_en}) ഈ സബ് വിഭാഗം നീക്കം ചെയ്യപ്പെടും · This
+              sub-category will be removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteBusy}>വേണ്ട (Cancel)</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteBusy}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteSubcategory();
+              }}
+            >
+              {deleteBusy ? "നീക്കുന്നു… (Deleting…)" : "നീക്കുക (Delete)"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

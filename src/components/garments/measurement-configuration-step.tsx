@@ -5,6 +5,16 @@ import { MeasurementChecklist } from "@/components/garments/measurement-checklis
 import { MeasurementPointEditor } from "@/components/garments/measurement-point-editor";
 import { Button } from "@/components/ui/button";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -43,6 +53,7 @@ export function MeasurementConfigurationStep({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<MeasurementPoint | null>(null);
   const setPoints = (measurements: MeasurementPoint[]) => onChange({ ...model, measurements });
   const patchPoint = (id: string, patch: Partial<MeasurementPoint>) =>
     setPoints(points.map((point) => (point.id === id ? { ...point, ...patch } : point)));
@@ -247,7 +258,7 @@ export function MeasurementConfigurationStep({
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Delete ${point.name}`}
-                          onClick={() => setPoints(points.filter((item) => item.id !== point.id))}
+                          onClick={() => setDeleting(point)}
                         >
                           <Trash2 className="text-destructive" />
                         </Button>
@@ -285,6 +296,29 @@ export function MeasurementConfigurationStep({
           <MeasurementChecklist points={points} />
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{bi("ഈ അളവ് നീക്കണോ?", "Delete this measurement point?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.nameMl || deleting?.name} ({deleting?.name}) ഈ മോഡലിൽ നിന്ന് നീക്കം ചെയ്യപ്പെടും ·
+              This point will be removed from this model.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{bi("വേണ്ട", "Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleting) setPoints(points.filter((item) => item.id !== deleting.id));
+                setDeleting(null);
+              }}
+            >
+              {bi("നീക്കുക", "Delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
