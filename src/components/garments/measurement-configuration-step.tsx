@@ -270,9 +270,14 @@ export function MeasurementConfigurationStep({
                   </tr>
                 ))}
               </tbody>
-            </table>
+                       </table>
           </div>
+          <ul className="mt-4 space-y-3 md:hidden" aria-label="Measurement points">
+            {/* ഇവിടെ പേസ്റ്റ് ചെയ്ത <li> ഭാഗങ്ങൾ */}
+          </ul>
+          </>
         )}
+
         {points.length > 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
             വരി വലിച്ചോ അമ്പടയാളം അമർത്തിയോ ക്രമം മാറ്റാം · Drag a row or use the arrows to reorder.
