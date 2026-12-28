@@ -262,7 +262,8 @@ useEffect(() => {
           })}
         </ol>
         <p className="mt-2 text-sm font-semibold text-foreground sm:hidden">
-          {current.id}/5 · {current.ml} ({current.en})
+         {current.id}/{STEPS.length} · {current.ml} ({current.en})
+
         </p>
       </nav>
 
