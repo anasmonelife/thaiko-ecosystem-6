@@ -159,12 +159,12 @@ const cuttingReadOnly = !canApprove && model.status === "published";
     window.scrollTo({ top: 0 });
   }
 
-  async function persist(next: GarmentModel, message: string) {
+   async function persist(next: GarmentModel, message: string) {
     if (saving) return;
     setSaving(true);
     const saved = await upsertGarmentModel(next);
-    setSaving(false);
-        if (!saved) {
+    if (!saved) {
+      setSaving(false);
       toast.error(
         bi(
           "ഡാറ്റാബേസിലേക്ക് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക",
@@ -173,6 +173,37 @@ const cuttingReadOnly = !canApprove && model.status === "published";
       );
       return;
     }
+    if (!cuttingReadOnly) {
+      const cutRes = await saveSmartCutting(next.id, patternPieces, cuttingSettings);
+      if (!cutRes.ok) {
+        setSaving(false);
+        toast.error(
+          bi(
+            "കട്ടിംഗ് ക്രമീകരണങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല",
+            "Could not save Smart Cutting settings",
+          ),
+        );
+        return;
+      }
+      const version = next.publishedVersion ?? 0;
+      const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
+      if (!rulesRes.ok) {
+        setSaving(false);
+        toast.error(
+          bi(
+            "ഡ്രാഫ്റ്റിംഗ് റൂളുകൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല",
+            "Could not save drafting rules",
+          ),
+        );
+        return;
+      }
+    }
+    setSaving(false);
+    setDirty(false);
+    toast.success(message);
+    await navigate({ to: "/models" });
+  }
+
     setDirty(false);
     toast.success(message);
     await navigate({ to: "/models" });
