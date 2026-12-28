@@ -83,14 +83,13 @@ export async function loadDraftingRules(
   modelId: string,
   modelVersion: number,
 ): Promise<{ rules: DraftingRule[]; error: string | null }> {
- const { data, error } = await supabase
-  .from("garment_drafting_rules")
-  .select(
-    "id, model_id, model_version, piece_id, rule_key, name_en, name_ml, target_dimension, formula_expression, measurement_refs, derived_refs, unit, description_en, description_ml, sort_order, is_enabled",
-  )
-  .eq("model_id", modelId)
-  .eq("model_version", modelVersion)
-  .order("sort_order", { ascending: true });
+  const { data, error } = await rulesTable()
+    .select(
+      "id, model_id, model_version, piece_id, rule_key, name_en, name_ml, target_dimension, formula_expression, measurement_refs, derived_refs, unit, description_en, description_ml, sort_order, is_enabled",
+    )
+    .eq("model_id", modelId)
+    .eq("model_version", modelVersion)
+    .order("sort_order", { ascending: true });
 
   if (error) {
     return { rules: [], error: error.message };
