@@ -8,7 +8,8 @@ import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, Users } from "lucide-reac
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { canManageGarmentModels } from "@/lib/garment-models";
+import { canManageGarmentModels, canViewGarmentModels } from "@/lib/garment-models";
+
 import { meQuery } from "@/lib/queries";
 import { isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
@@ -33,7 +34,9 @@ const NAV: {
   visibleTo: (roles: readonly AppRole[]) => boolean;
 }[] = [
   { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", visibleTo: () => true },
-  { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canManageGarmentModels },
+
+    { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canViewGarmentModels },
+
   { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
   { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
