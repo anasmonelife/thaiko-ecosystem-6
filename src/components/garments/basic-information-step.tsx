@@ -81,9 +81,7 @@ export function BasicInformationStep({
   useEffect(() => {
     let active = true;
     void (async () => {
-      const { data } = await (supabase as unknown as {
-        from: (name: "garment_subcategories") => ReturnType<typeof supabase.from>;
-      })
+      const { data } = await supabase
         .from("garment_subcategories")
         .select("id, name_en, name_ml")
         .eq("category_id", model.category)
@@ -91,12 +89,13 @@ export function BasicInformationStep({
         .order("sort_order", { ascending: true })
         .order("name_en", { ascending: true });
       if (!active) return;
-      setSubcategories((data ?? []) as unknown as SubcategoryOption[]);
+      setSubcategories(data ?? []);
     })();
     return () => {
       active = false;
     };
   }, [model.category]);
+
 
   function changeCategory(value: string) {
     const category = value as CategoryId;
