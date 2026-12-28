@@ -225,14 +225,7 @@ export async function loadSmartCutting(
   modelId: string,
 ): Promise<{ pieces: PatternPiece[]; settings: CuttingSettings; error: string | null }> {
   loadSmartCutting
-  if (piecesRes.error || settingsRes.error) {
-    return {
-      pieces: [],
-      settings: defaultCuttingSettings(modelId),
-      error: piecesRes.error?.message ?? settingsRes.error?.message ?? "Failed to load",
-    };
-  }
-  const [piecesRes, settingsRes] = await Promise.all([
+   const [piecesRes, settingsRes] = await Promise.all([
     piecesTable()
       .select(
         "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
@@ -246,6 +239,14 @@ export async function loadSmartCutting(
       .eq("model_id", modelId)
       .maybeSingle(),
   ]);
+
+  if (piecesRes.error || settingsRes.error) {
+    return {
+      pieces: [],
+      settings: defaultCuttingSettings(modelId),
+      error: piecesRes.error?.message ?? settingsRes.error?.message ?? "Failed to load",
+    };
+  }
 
   const pieceRows = (piecesRes.data ?? []) as unknown as PieceRow[];
   const settingsRow = settingsRes.data as unknown as SettingsRow | null;
