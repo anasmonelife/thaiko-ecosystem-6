@@ -5,7 +5,7 @@ import {
   type AllowanceUnit,
   type CuttingSettings,
   type DraftingRule,
-  type FabricLayer,
+  type FabricLayer, 
   type FabricStretch,
   type FitType,
   type FoldRequirement,
