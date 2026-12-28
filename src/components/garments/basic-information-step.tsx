@@ -170,11 +170,12 @@ export function BasicInformationStep({
               <SelectItem value={NONE_VALUE}>
                 {bi("ഒന്നുമില്ല", "None")}
               </SelectItem>
-              {subcategories.map((sub) => (
-                <SelectItem key={sub.id} value={sub.name_en}>
+                          {subcategories.map((sub) => (
+                <SelectItem key={sub.id} value={sub.id}>
                   {sub.name_ml} · {sub.name_en}
                 </SelectItem>
               ))}
+
             </SelectContent>
           </Select>
         </Field>
