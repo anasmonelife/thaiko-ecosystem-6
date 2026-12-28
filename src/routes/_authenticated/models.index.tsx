@@ -266,13 +266,13 @@ function ModelLibraryPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>എല്ലാ വിഭാഗങ്ങളും · All categories</SelectItem>
-              {CATEGORIES.map((item) => (
-                             {categoryOptions.map((item) => (
+                           <SelectItem value={ALL}>എല്ലാ വിഭാഗങ്ങളും · All categories</SelectItem>
+              {categoryOptions.map((item) => (
                 <SelectItem key={item.id} value={item.id}>
                   {item.ml} · {item.en}
                 </SelectItem>
               ))}
+
 
             </SelectContent>
           </Select>
@@ -570,9 +570,11 @@ function ModelCard({
               aria-label={`Open ${label}`}
               className={actionClass}
             >
-              <span className="text-xs font-medium">{bi("തുറക്കുക", "Open")}</span>
+                          <span className="text-xs font-medium">{bi("തുറക്കുക", "Open")}</span>
             </Link>
-              </div>
+          </div>
+        )}
+      </div>
     </li>
   );
 }
