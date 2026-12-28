@@ -285,29 +285,40 @@ export async function saveSmartCutting(
   const { error: deleteError } = await piecesTable().delete().eq("model_id", modelId);
   if (deleteError) return { ok: false, error: deleteError.message };
 
-  if (pieces.length > 0) {
-    const rows = pieces.map((piece, index) => ({
-      id: piece.id,
-      model_id: modelId,
-      code: piece.code.trim().toUpperCase(),
-      name_en: piece.nameEn.trim(),
-      name_ml: piece.nameMl.trim(),
-      piece_type: piece.pieceType,
-      cut_quantity: piece.cutQuantity,
-      fabric_layer: piece.fabricLayer,
-      fold_requirement: piece.foldRequirement,
-      grainline: piece.grainline,
-      seam_allowance: piece.seamAllowance,
-      hem_allowance: piece.hemAllowance,
-      allowance_unit: piece.allowanceUnit,
-      drafting_rule_ref: piece.draftingRuleRef ?? null,
-      diagram_config: piece.diagramConfig as unknown as NonNullable<Json>,
-      notes: piece.notes.trim(),
-      sort_order: index,
-    }));
-    const { error: insertError } = await piecesTable().insert(rows as never);
-    if (insertError) return { ok: false, error: insertError.message };
-  }
+// Replace the pieces delete+insert block inside saveSmartCutting
+if (pieces.length > 0) {
+  const rows = pieces.map((piece, index) => ({
+    id: piece.id,
+    model_id: modelId,
+    code: piece.code.trim().toUpperCase(),
+    name_en: piece.nameEn.trim(),
+    name_ml: piece.nameMl.trim(),
+    piece_type: piece.pieceType,
+    cut_quantity: piece.cutQuantity,
+    fabric_layer: piece.fabricLayer,
+    fold_requirement: piece.foldRequirement,
+    grainline: piece.grainline,
+    seam_allowance: piece.seamAllowance,
+    hem_allowance: piece.hemAllowance,
+    allowance_unit: piece.allowanceUnit,
+    drafting_rule_ref: piece.draftingRuleRef ?? null,
+    diagram_config: piece.diagramConfig as unknown as NonNullable<Json>,
+    notes: piece.notes.trim(),
+    sort_order: index,
+  }));
 
-  return { ok: true };
+  const { error: upsertError } = await piecesTable().upsert(rows as never, {
+    onConflict: "id",
+  });
+  if (upsertError) return { ok: false, error: upsertError.message };
 }
+
+const keepPieceIds = pieces.map((p) => p.id);
+const deletePiecesQuery = piecesTable().delete().eq("model_id", modelId);
+const { error: deletePiecesError } =
+  keepPieceIds.length > 0
+    ? await deletePiecesQuery.not("id", "in", `(${keepPieceIds.join(",")})`)
+    : await deletePiecesQuery;
+
+if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
+
