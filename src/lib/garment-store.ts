@@ -114,7 +114,12 @@ export async function upsertGarmentModel(model: GarmentModel): Promise<boolean> 
     console.error("[upsertGarmentModel]", error.message);
     return false;
   }
+    emit({
+      models: (data ?? []).map((row) => row.data as unknown as GarmentModel),
+      loaded: true,
+    });
 
+  
   const exists = snapshot.models.some((item) => item.id === model.id);
   const nextModels = exists
     ? snapshot.models.map((item) => (item.id === model.id ? model : item))
