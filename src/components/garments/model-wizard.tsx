@@ -11,6 +11,14 @@ import { MeasurementConfigurationStep } from "@/components/garments/measurement-
 import { PreviewPublishStep } from "@/components/garments/preview-publish-step";
 import { ProductionConfigurationStep } from "@/components/garments/production-configuration-step";
 import { StatusBadge } from "@/components/garments/status-badge";
+import { SmartCuttingStep } from "@/components/garments/smart-cutting-step";
+import { loadSmartCutting, saveSmartCutting } from "@/lib/cutting/store";
+import {
+  defaultCuttingSettings,
+  type CuttingSettings,
+  type PatternPiece,
+} from "@/lib/cutting/types";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -40,8 +48,10 @@ const STEPS = [
   { id: 2, ml: "ഡിസൈൻ", en: "Design Development" },
   { id: 3, ml: "അളവുകൾ", en: "Measurements" },
   { id: 4, ml: "നിർമ്മാണം", en: "Production" },
-  { id: 5, ml: "പ്രിവ്യൂ", en: "Preview & Publish" },
+  { id: 5, ml: "സ്മാർട്ട് കട്ടിംഗ്", en: "Smart Cutting" },
+  { id: 6, ml: "പ്രിവ്യൂ", en: "Preview & Publish" },
 ] as const;
+
 
 type StepId = (typeof STEPS)[number]["id"];
 
