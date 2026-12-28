@@ -4,6 +4,7 @@ import {
   defaultCuttingSettings,
   type AllowanceUnit,
   type CuttingSettings,
+  type DraftingRule,
   type FabricLayer,
   type FabricStretch,
   type FitType,
