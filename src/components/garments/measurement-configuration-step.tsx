@@ -118,7 +118,9 @@ export function MeasurementConfigurationStep({
             </Button>
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto rounded-xl border">
+                <div className="mt-4 hidden overflow-x-auto rounded-xl border md:block">
+
+          
             <table className="w-full min-w-[60rem] text-left text-sm">
               <caption className="sr-only">Measurement points</caption>
               <thead className="bg-muted text-xs text-muted-foreground">
