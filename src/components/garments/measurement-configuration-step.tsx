@@ -117,8 +117,9 @@ export function MeasurementConfigurationStep({
               {bi("ചുരിദാർ സാമ്പിൾ അളവുകൾ ചേർക്കുക", "Load Churidar sample points")}
             </Button>
           </div>
-        ) : (
-                <div className="mt-4 hidden overflow-x-auto rounded-xl border md:block">
+              ) : (
+          <>
+            <div className="mt-4 hidden overflow-x-auto rounded-xl border md:block">
 
           
             <table className="w-full min-w-[60rem] text-left text-sm">
@@ -322,87 +323,7 @@ export function MeasurementConfigurationStep({
         </AlertDialogContent>
       </AlertDialog>
     </div>
-              <ul className="mt-4 space-y-3 md:hidden" aria-label="Measurement points">
-            {points.map((point, index) => (
-              <li key={point.id} className="space-y-3 rounded-xl border bg-card p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      #{index + 1} · {point.bodyArea}
-                    </p>
-                    <p className="font-semibold text-foreground">{point.name || "—"}</p>
-                    <p className="text-sm text-muted-foreground">{point.nameMl || "—"}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={index === 0}
-                      aria-label={`Move ${point.name} up`}
-                      onClick={() => setPoints(moveItem(points, index, index - 1))}
-                    >
-                      <ArrowUp />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={index === points.length - 1}
-                      aria-label={`Move ${point.name} down`}
-                      onClick={() => setPoints(moveItem(points, index, index + 1))}
-                    >
-                      <ArrowDown />
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Select
-                    value={point.unit}
-                    onValueChange={(unit) => patchPoint(point.id, { unit: unit as MeasurementUnit })}
-                  >
-                    <SelectTrigger className="h-9 w-24" aria-label={`${point.name} unit`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="inch">inch</SelectItem>
-                      <SelectItem value="cm">cm</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={point.required}
-                      aria-label={`${point.name} required`}
-                      onCheckedChange={(required) => patchPoint(point.id, { required })}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      {point.required ? "Required" : "Optional"}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Edit ${point.name}`}
-                      onClick={() => setEditing({ point, isNew: false })}
-                    >
-                      <Pencil />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${point.name}`}
-                      onClick={() => setDeleting(point)}
-                    >
-                      <Trash2 className="text-destructive" />
-                    </Button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+            
 
   );
 }
