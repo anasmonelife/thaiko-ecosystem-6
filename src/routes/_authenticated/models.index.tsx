@@ -572,6 +572,7 @@ function ModelCard({
             >
               <span className="text-xs font-medium">{bi("തുറക്കുക", "Open")}</span>
             </Link>
-          </div>
-        )}
-
+              </div>
+    </li>
+  );
+}
