@@ -88,6 +88,8 @@ export function ModelWizard({
 const [cuttingSettings, setCuttingSettings] = useState<CuttingSettings>(() =>
   defaultCuttingSettings(initial.id),
 );
+    const [draftingRules, setDraftingRules] = useState<DraftingRule[]>([]);
+
 const cuttingReadOnly = !canApprove && model.status === "published";
 
 useEffect(() => {
