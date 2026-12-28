@@ -266,13 +266,13 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
             <ul className="space-y-2">
               {snapshots.map((entry) => (
                 <li
-                  key={`${entry.version}-${entry.at}`}
+                  key={`${entry.version}-${entry.date}`}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background p-3"
                 >
                   <div>
                     <p className="font-semibold text-foreground">v{entry.version}</p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(entry.at).toLocaleString()}
+                      {new Date(entry.date).toLocaleString()}
                       {entry.note ? ` · ${entry.note}` : ""}
                     </p>
                   </div>
@@ -291,9 +291,5 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-    </Tabs>
   );
 }

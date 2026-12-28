@@ -1,6 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Check, Copy, Eye, LayoutGrid, List, Pencil, Plus, Search, Trash2, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ModelPreview } from "@/components/garments/model-preview";
@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
 import { bi } from "@/lib/bilingual";
 import {
   canApproveGarmentModels,
@@ -87,7 +88,7 @@ function ModelLibraryPage() {
    const canManage = canManageGarmentModels(me.roles);
   const canApprove = canApproveGarmentModels(me.roles);
   const models = useGarmentModels();
-  const [categoryOptions, setCategoryOptions] = useState(
+  const [categoryOptions, setCategoryOptions] = useState<{ id: string; en: string; ml: string }[]>(
     CATEGORIES.map((item) => ({ id: item.id, en: item.en, ml: item.ml })),
   );
 
@@ -363,6 +364,7 @@ function ModelLibraryPage() {
               model={model}
               listView={listView}
               eager={index < 3}
+              canManage={canManage}
               onView={() => setViewing(model)}
               onDuplicate={() => handleDuplicate(model)}
               onDelete={() => setDeleting(model)}
@@ -456,6 +458,7 @@ function ModelCard({
   model,
   listView,
   eager,
+  canManage,
   onView,
   onDuplicate,
   onDelete,
@@ -465,6 +468,7 @@ function ModelCard({
   model: GarmentModel;
   listView: boolean;
   eager: boolean;
+  canManage: boolean;
   onView: () => void;
   onDuplicate: () => void;
   onDelete: () => void;

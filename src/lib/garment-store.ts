@@ -67,10 +67,8 @@ export function refreshGarmentModels(): Promise<void> {
       emit({ ...snapshot, loaded: true });
       return;
     }
-        emit({
-      models: (data ?? []).map((row) => row.data as unknown as GarmentModel),
-      loaded: true,
-    });
+    const rows = (data ?? []) as unknown as GarmentModelRow[];
+    emit({ models: rows.map((row) => row.data), loaded: true });
 
   })();
 
@@ -114,12 +112,6 @@ export async function upsertGarmentModel(model: GarmentModel): Promise<boolean> 
     console.error("[upsertGarmentModel]", error.message);
     return false;
   }
-    emit({
-      models: (data ?? []).map((row) => row.data as unknown as GarmentModel),
-      loaded: true,
-    });
-
-  
   const exists = snapshot.models.some((item) => item.id === model.id);
   const nextModels = exists
     ? snapshot.models.map((item) => (item.id === model.id ? model : item))
@@ -135,9 +127,6 @@ export async function deleteGarmentModel(id: string): Promise<boolean> {
     console.error("[deleteGarmentModel]", error.message);
     return false;
   }
-    const { error } = await supabase.from("garment_models").upsert(toRow(model), { onConflict: "id" });
-
-
   emit({
     models: snapshot.models.filter((item) => item.id !== id),
     loaded: snapshot.loaded,
