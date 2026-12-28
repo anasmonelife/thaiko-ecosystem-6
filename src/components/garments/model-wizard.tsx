@@ -78,6 +78,25 @@ export function ModelWizard({
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
    const [dirty, setDirty] = useState(false);
+  const [patternPieces, setPatternPieces] = useState<PatternPiece[]>([]);
+const [cuttingSettings, setCuttingSettings] = useState<CuttingSettings>(() =>
+  defaultCuttingSettings(initial.id),
+);
+const cuttingReadOnly = !canApprove && model.status === "published";
+
+useEffect(() => {
+  if (isNew) return;
+  let active = true;
+  void loadSmartCutting(initial.id).then((res) => {
+    if (!active || res.error) return;
+    setPatternPieces(res.pieces);
+    setCuttingSettings(res.settings);
+  });
+  return () => {
+    active = false;
+  };
+}, [initial.id, isNew]);
+
 
   const updateModel = (next: GarmentModel) => {
     setDirty(true);
