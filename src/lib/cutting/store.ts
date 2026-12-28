@@ -233,6 +233,20 @@ export async function loadSmartCutting(
       error: piecesRes.error?.message ?? settingsRes.error?.message ?? "Failed to load",
     };
   }
+  const [piecesRes, settingsRes] = await Promise.all([
+    piecesTable()
+      .select(
+        "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
+      )
+      .eq("model_id", modelId)
+      .order("sort_order", { ascending: true }),
+    settingsTable()
+      .select(
+        "model_id, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
+      )
+      .eq("model_id", modelId)
+      .maybeSingle(),
+  ]);
 
   const pieceRows = (piecesRes.data ?? []) as unknown as PieceRow[];
   const settingsRow = settingsRes.data as unknown as SettingsRow | null;
