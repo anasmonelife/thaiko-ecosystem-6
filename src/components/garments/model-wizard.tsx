@@ -270,19 +270,36 @@ useEffect(() => {
       {step === 2 ? <DesignDevelopmentStep model={model} onChange={updateModel} /> : null}
       {step === 3 ? <MeasurementConfigurationStep model={model} onChange={updateModel} /> : null}
       {step === 4 ? <ProductionConfigurationStep model={model} onChange={updateModel} /> : null}
-      {step === 5 ? (
-        <PreviewPublishStep
-          model={model}
-          issues={issues}
-          canPublish={canPublish}
-          note={note}
-          onNoteChange={(value) => {
-            setNote(value);
-            setDirty(true);
-          }}
-          onGoToStep={goTo}
-        />
-      ) : null}
+     {step === 5 ? (
+  <SmartCuttingStep
+    modelId={model.id}
+    pieces={patternPieces}
+    settings={cuttingSettings}
+    readOnly={cuttingReadOnly}
+    onPiecesChange={(next) => {
+      setDirty(true);
+      setPatternPieces(next);
+    }}
+    onSettingsChange={(next) => {
+      setDirty(true);
+      setCuttingSettings(next);
+    }}
+  />
+) : null}
+{step === 6 ? (
+  <PreviewPublishStep
+    model={model}
+    issues={issues}
+    canPublish={canPublish}
+    note={note}
+    onNoteChange={(value) => {
+      setNote(value);
+      setDirty(true);
+    }}
+    onGoToStep={goTo}
+  />
+) : null}
+
 
       <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between">
         <Button
