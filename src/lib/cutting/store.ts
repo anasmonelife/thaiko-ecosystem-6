@@ -282,9 +282,7 @@ export async function saveSmartCutting(
   });
   if (settingsError) return { ok: false, error: settingsError.message };
 
-  const { error: deleteError } = await piecesTable().delete().eq("model_id", modelId);
-  if (deleteError) return { ok: false, error: deleteError.message };
-
+  
 // Replace the pieces delete+insert block inside saveSmartCutting
 if (pieces.length > 0) {
   const rows = pieces.map((piece, index) => ({
@@ -321,4 +319,6 @@ const { error: deletePiecesError } =
     : await deletePiecesQuery;
 
 if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
+  return { ok: true };
+}
 
