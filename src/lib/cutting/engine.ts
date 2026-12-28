@@ -204,8 +204,8 @@ export function calculateCuttingPlan(input: CalculateCuttingInput): CuttingCalcu
     const dimensions: CalculatedDimension[] = pieceRules.map((rule) => {
       const evalResult = resolution.ruleResults[rule.ruleKey];
       if (!evalResult || !evalResult.ok || evalResult.value === null) {
-        const err = evalResult?.error ?? {
-          code: "evaluation_failed",
+        const err: FormulaError = evalResult?.error ?? {
+          code: "unknown_variable",
           ml: `"${rule.ruleKey}" കണക്കാക്കാൻ കഴിഞ്ഞില്ല.`,
           en: `Failed to evaluate rule "${rule.ruleKey}".`,
         };

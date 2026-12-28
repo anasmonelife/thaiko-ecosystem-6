@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { CuttingPreviewPanel } from "@/components/garments/cutting-preview-panel";
 import { DraftingRulesEditor } from "@/components/garments/drafting-rules-editor";
 import type { MeasurementPoint } from "@/lib/garment-models";
 import type { DraftingRule } from "@/lib/cutting/types";
@@ -452,6 +453,13 @@ export function SmartCuttingStep({
         readOnly={readOnly}
         defaultUnit={settings.easeUnit}
         onRulesChange={onRulesChange}
+      />
+
+      <CuttingPreviewPanel
+        measurements={measurements}
+        pieces={pieces}
+        settings={settings}
+        rules={rules}
       />
 
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>

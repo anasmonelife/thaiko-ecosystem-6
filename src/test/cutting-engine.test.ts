@@ -100,6 +100,111 @@ describe("cutting calculation engine", () => {
     expect(result.issues.some((i) => i.code === "circular_dependency")).toBe(true);
   });
 
+  it("converts evaluated dimensions and allowances into the selected output unit", () => {
+    const piece = {
+      ...blankPatternPiece("m1", () => "p-unit", 0),
+      code: "UNIT",
+      nameEn: "Unit Test Piece",
+      nameMl: "യൂണിറ്റ് പരിശോധന പീസ്",
+      foldRequirement: "center_fold" as const,
+      seamAllowance: 0.5,
+      hemAllowance: 0.25,
+      allowanceUnit: "inch" as const,
+    };
+    const rule = {
+      ...blankDraftingRule("m1", 0, "p-unit", () => "r-unit", 0, "inch"),
+      ruleKey: "UNIT_WIDTH",
+      targetDimension: "pattern_width",
+      expression: "BUST / 2",
+    };
+
+    const result = calculateCuttingPlan({
+      pieces: [piece],
+      settings: defaultCuttingSettings("m1"),
+      rules: [rule],
+      measurements: { BUST: 36 },
+      measurementUnit: "inch",
+      outputUnit: "cm",
+    });
+
+    const calculated = result.pieces[0]!;
+    expect(calculated.netWidth).toBeCloseTo(45.72, 4);
+    expect(calculated.cutWidth).toBeCloseTo(46.99, 4);
+    expect(calculated.hemAllowance).toBeCloseTo(0.635, 4);
+    expect(calculated.unit).toBe("cm");
+  });
+
+  it("reports a bilingual missing-measurement error for an unprovided variable", () => {
+    const piece = blankPatternPiece("m1", () => "p-missing", 0);
+    const rule = {
+      ...blankDraftingRule("m1", 0, "p-missing", () => "r-missing", 0),
+      ruleKey: "NECK_WIDTH",
+      expression: "NECK / 4",
+    };
+
+    const result = calculateCuttingPlan({
+      pieces: [piece],
+      settings: defaultCuttingSettings("m1"),
+      rules: [rule],
+      measurements: {},
+      measurementUnit: "inch",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => issue.code === "missing_variable")).toBe(true);
+    expect(result.pieces[0]?.dimensions[0]?.error?.ml).toContain("അളവ് ലഭ്യമല്ല");
+    expect(result.pieces[0]?.dimensions[0]?.error?.en).toContain("Missing variable");
+  });
+
+  it("does not calculate disabled rules", () => {
+    const piece = blankPatternPiece("m1", () => "p-disabled", 0);
+    const rule = {
+      ...blankDraftingRule("m1", 0, "p-disabled", () => "r-disabled", 0),
+      ruleKey: "DISABLED_WIDTH",
+      expression: "BUST / 4",
+      isEnabled: false,
+    };
+
+    const result = calculateCuttingPlan({
+      pieces: [piece],
+      settings: defaultCuttingSettings("m1"),
+      rules: [rule],
+      measurements: { BUST: 36 },
+      measurementUnit: "inch",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.pieces[0]?.dimensions).toHaveLength(0);
+    expect(result.pieces[0]?.issues.some((issue) => issue.code === "no_rules_for_piece")).toBe(true);
+  });
+
+  it("adds seam allowance to both sides of non-fold pieces and keeps the requested quantity", () => {
+    const piece = {
+      ...blankPatternPiece("m1", () => "p-no-fold", 0),
+      code: "NOFOLD",
+      foldRequirement: "none" as const,
+      cutQuantity: 3,
+      seamAllowance: 0.5,
+      allowanceUnit: "inch" as const,
+    };
+    const rule = {
+      ...blankDraftingRule("m1", 0, "p-no-fold", () => "r-no-fold", 0),
+      ruleKey: "NOFOLD_WIDTH",
+      expression: "WIDTH",
+    };
+
+    const result = calculateCuttingPlan({
+      pieces: [piece],
+      settings: defaultCuttingSettings("m1"),
+      rules: [rule],
+      measurements: { WIDTH: 8 },
+      measurementUnit: "inch",
+    });
+
+    expect(result.pieces[0]?.cutWidth).toBeCloseTo(9, 4);
+    expect(result.pieces[0]?.cutQuantity).toBe(3);
+  });
+
   it("generates deterministic SVG containing bilingual labels, fold marker, and cut size", () => {
     const piece = {
       ...blankPatternPiece("m1", () => "p-front", 0),

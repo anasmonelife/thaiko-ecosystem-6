@@ -1,0 +1,406 @@
+import { Download } from "lucide-react";
+import { useMemo, useState } from "react";
+
+import { Field, SectionCard } from "@/components/garments/field";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { bi } from "@/lib/bilingual";
+import { calculateCuttingPlan, type CalculatedPiece } from "@/lib/cutting/engine";
+import { convertUnit, formatCalculatedValue } from "@/lib/cutting/formula-parser";
+import { generatePieceSvg } from "@/lib/cutting/svg-generator";
+import {
+  FOLD_REQUIREMENTS,
+  type AllowanceUnit,
+  type CuttingSettings,
+  type DraftingRule,
+  type PatternPiece,
+} from "@/lib/cutting/types";
+import type { MeasurementPoint } from "@/lib/garment-models";
+
+type MeasurementField = {
+  key: string;
+  name: string;
+  nameMl: string;
+  unit: AllowanceUnit;
+};
+
+function measurementVariableKey(name: string): string {
+  return name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/^(\d)/, "M_$1");
+}
+
+function defaultSampleValue(name: string, unit: AllowanceUnit): number {
+  const normalized = name.toLowerCase();
+  let inches = 10;
+  if (normalized.includes("bust") || normalized.includes("chest")) inches = 36;
+  else if (normalized.includes("waist")) inches = 30;
+  else if (normalized.includes("hip")) inches = 38;
+  else if (normalized.includes("shoulder")) inches = 14;
+  else if (normalized.includes("length")) inches = 40;
+  else if (normalized.includes("sleeve")) inches = 16;
+  else if (normalized.includes("neck")) inches = 6;
+  else if (normalized.includes("armhole")) inches = 16;
+  else if (normalized.includes("bottom") || normalized.includes("opening")) inches = 14;
+
+  const converted = convertUnit(inches, "inch", unit);
+  return Number(converted.toFixed(2));
+}
+
+function formatDimension(value: number | null, unit: AllowanceUnit): string {
+  return value === null ? "—" : `${formatCalculatedValue(value)} ${unit}`;
+}
+
+function downloadPieceSvg(piece: CalculatedPiece, showGrid: boolean, includeDimensions: boolean) {
+  const svg = generatePieceSvg(piece, { showGrid, includeDimensions });
+  const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  const link = document.createElement("a");
+  const safeCode = piece.code.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "pattern-piece";
+  link.href = blobUrl;
+  link.download = `${safeCode.toLowerCase()}-pattern.svg`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
+export function CuttingPreviewPanel({
+  measurements,
+  pieces,
+  settings,
+  rules,
+}: {
+  measurements: MeasurementPoint[];
+  pieces: PatternPiece[];
+  settings: CuttingSettings;
+  rules: DraftingRule[];
+}) {
+  const measurementFields = useMemo(() => {
+    const seen = new Set<string>();
+    return measurements.reduce<MeasurementField[]>((fields, point) => {
+      const key = measurementVariableKey(point.name);
+      if (!key || seen.has(key)) return fields;
+      seen.add(key);
+      fields.push({ key, name: point.name, nameMl: point.nameMl, unit: point.unit });
+      return fields;
+    }, []);
+  }, [measurements]);
+
+  const [sampleValues, setSampleValues] = useState<Record<string, number | null>>(() => {
+    const values: Record<string, number | null> = {};
+    const seen = new Set<string>();
+    for (const point of measurements) {
+      const key = measurementVariableKey(point.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      values[key] = defaultSampleValue(point.name, point.unit);
+    }
+    return values;
+  });
+  const [outputUnit, setOutputUnit] = useState<AllowanceUnit>(settings.easeUnit);
+  const [showGrid, setShowGrid] = useState(false);
+  const [includeDimensions, setIncludeDimensions] = useState(true);
+
+  const measurementUnit = measurementFields[0]?.unit ?? settings.easeUnit;
+  const calculationMeasurements = useMemo(() => {
+    const values: Record<string, number> = {};
+    for (const field of measurementFields) {
+      const value = sampleValues[field.key];
+      if (value === null || value === undefined || !Number.isFinite(value)) continue;
+      values[field.key] = convertUnit(value, field.unit, measurementUnit);
+    }
+    return values;
+  }, [measurementFields, measurementUnit, sampleValues]);
+
+  const result = useMemo(
+    () =>
+      calculateCuttingPlan({
+        pieces,
+        settings,
+        rules,
+        measurements: calculationMeasurements,
+        measurementUnit,
+        outputUnit,
+      }),
+    [calculationMeasurements, measurementUnit, outputUnit, pieces, rules, settings],
+  );
+
+  return (
+    <SectionCard
+      title={bi("കട്ടിംഗ് പ്രിവ്യൂ", "Cutting Preview")}
+      subtitle={bi(
+        "സാമ്പിൾ അളവുകൾ ഉപയോഗിച്ച് തത്സമയം കണക്കാക്കി പാറ്റേൺ ഡയഗ്രങ്ങൾ പരിശോധിക്കുക. ഈ പ്രിവ്യൂ മാറ്റങ്ങൾ സേവ് ചെയ്യില്ല.",
+        "Preview live calculations and pattern diagrams from sample measurements. Preview changes are not saved.",
+      )}
+    >
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(15rem,0.65fr)]">
+        <div className="min-w-0 rounded-xl border bg-background p-3">
+          <div className="mb-3">
+            <h4 className="font-semibold text-foreground">
+              {bi("സാമ്പിൾ അളവുകൾ", "Sample Measurements")}
+            </h4>
+            <p className="text-xs text-muted-foreground">
+              {bi("ശൂന്യമാക്കിയാൽ ആ വേരിയബിൾ ലഭ്യമല്ലെന്ന് കണക്കാക്കും.", "Clear a value to test a missing variable.")}
+            </p>
+          </div>
+          {measurementFields.length > 0 ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {measurementFields.map((field) => (
+                <Field
+                  key={field.key}
+                  htmlFor={`cut-preview-${field.key}`}
+                  label={`${field.nameMl} (${field.name}) · ${field.key}`}
+                >
+                  <Input
+                    id={`cut-preview-${field.key}`}
+                    type="number"
+                    step="0.25"
+                    className="h-10"
+                    value={sampleValues[field.key] ?? ""}
+                    aria-label={`${field.nameMl} (${field.name})`}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const parsed = Number(raw);
+                      setSampleValues((current) => ({
+                        ...current,
+                        [field.key]: raw.trim() === "" || !Number.isFinite(parsed) ? null : parsed,
+                      }));
+                    }}
+                  />
+                  <p className="text-xs text-muted-foreground">{field.unit}</p>
+                </Field>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              {bi("അളവുകൾ ക്രമീകരിച്ചിട്ടില്ല.", "No measurement points configured.")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-xl border bg-background p-3">
+          <Field label={bi("ഔട്ട്പുട്ട് യൂണിറ്റ്", "Output Unit")} htmlFor="cut-preview-unit">
+            <Select value={outputUnit} onValueChange={(value) => setOutputUnit(value as AllowanceUnit)}>
+              <SelectTrigger id="cut-preview-unit" className="h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="inch">Inch (ഇഞ്ച്)</SelectItem>
+                <SelectItem value="cm">CM (സെന്റീമീറ്റർ)</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <Label htmlFor="cut-preview-grid">{bi("ഗ്രിഡ് കാണിക്കുക", "Show SVG grid")}</Label>
+            <Switch id="cut-preview-grid" checked={showGrid} onCheckedChange={setShowGrid} />
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <Label htmlFor="cut-preview-dimensions">
+              {bi("അളവുകൾ കാണിക്കുക", "Show dimension labels")}
+            </Label>
+            <Switch
+              id="cut-preview-dimensions"
+              checked={includeDimensions}
+              onCheckedChange={setIncludeDimensions}
+            />
+          </div>
+        </div>
+      </div>
+
+      {result.issues.length > 0 ? (
+        <ul className="space-y-2" aria-label={bi("കണക്കുകൂട്ടൽ സന്ദേശങ്ങൾ", "Calculation messages")}>
+          {result.issues.map((issue, index) => (
+            <li
+              key={`${issue.code}-${issue.pieceId ?? "all"}-${issue.ruleKey ?? ""}-${index}`}
+              className={`rounded-lg border p-3 text-sm ${
+                issue.severity === "error"
+                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                  : "border-amber-500/40 bg-amber-500/10 text-foreground"
+              }`}
+            >
+              <Badge variant={issue.severity === "error" ? "destructive" : "outline"}>
+                {issue.severity === "error"
+                  ? bi("പിശക്", "Error")
+                  : bi("മുന്നറിയിപ്പ്", "Warning")}
+              </Badge>
+              <span className="ml-2">{issue.ml} ({issue.en})</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div>
+        <h4 className="mb-2 font-semibold text-foreground">
+          {bi("പാറ്റേൺ കണക്കുകൂട്ടൽ", "Pattern Calculation")}
+        </h4>
+        {result.pieces.length > 0 ? (
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead className="bg-muted/70 text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {bi("പാറ്റേൺ പീസ്", "Pattern Piece")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {bi("നെറ്റ് വീതി × നീളം", "Net W × L")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {bi("കട്ട് വീതി × നീളം", "Cut W × L")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {bi("മടക്ക് · എണ്ണം", "Fold · Quantity")}
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">
+                    {bi("റൂൾ ഫലങ്ങൾ", "Rule Results")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {result.pieces.map((calculatedPiece) => {
+                  const fold = FOLD_REQUIREMENTS.find(
+                    (item) => item.id === calculatedPiece.foldRequirement,
+                  );
+                  const pieceRules = rules
+                    .filter((rule) => rule.pieceId === calculatedPiece.pieceId)
+                    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+                  return (
+                    <tr key={calculatedPiece.pieceId} className="align-top">
+                      <th scope="row" className="min-w-44 px-3 py-3 font-medium">
+                        <span className="block text-foreground">
+                          {calculatedPiece.nameMl} <span className="text-muted-foreground">· {calculatedPiece.nameEn}</span>
+                        </span>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {calculatedPiece.code}
+                        </span>
+                      </th>
+                      <td className="whitespace-nowrap px-3 py-3 text-foreground">
+                        {formatDimension(calculatedPiece.netWidth, outputUnit)} ×<br />
+                        {formatDimension(calculatedPiece.netLength, outputUnit)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 font-semibold text-foreground">
+                        {formatDimension(calculatedPiece.cutWidth, outputUnit)} ×<br />
+                        {formatDimension(calculatedPiece.cutLength, outputUnit)}
+                      </td>
+                      <td className="px-3 py-3 text-foreground">
+                        <span className="block">{fold ? bi(fold.ml, fold.en) : "—"}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {bi("കട്ട് എണ്ണം", "Cut Qty")}: {calculatedPiece.cutQuantity}
+                        </span>
+                      </td>
+                      <td className="min-w-64 px-3 py-3">
+                        {pieceRules.length > 0 ? (
+                          <ul className="space-y-2">
+                            {pieceRules.map((rule) => {
+                              const dimension = calculatedPiece.dimensions.find(
+                                (item) => item.ruleKey === rule.ruleKey,
+                              );
+                              return (
+                                <li key={rule.id} className="border-l-2 pl-2">
+                                  <span className="block font-medium text-foreground">
+                                    {rule.nameMl} <span className="text-muted-foreground">· {rule.nameEn}</span>
+                                  </span>
+                                  <span className="block font-mono text-xs text-muted-foreground">
+                                    {rule.ruleKey}: {rule.expression}
+                                  </span>
+                                  {!rule.isEnabled ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      {bi("നിർജ്ജീവം", "Disabled")}
+                                    </span>
+                                  ) : dimension?.error ? (
+                                    <span className="text-xs text-destructive">
+                                      {dimension.error.ml} ({dimension.error.en})
+                                    </span>
+                                  ) : dimension ? (
+                                    <span className="text-xs font-semibold text-foreground">
+                                      {dimension.formattedNet}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">—</span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {bi("റൂളുകൾ ഇല്ല", "No rules")}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">
+            {bi("പ്രിവ്യൂ ചെയ്യാൻ പാറ്റേൺ പീസുകൾ ചേർക്കുക.", "Add pattern pieces to see the calculation preview.")}
+          </p>
+        )}
+        {result.pieces.length > 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {bi("കട്ട് അളവുകളിൽ സീം, ഹെം അലവൻസുകൾ ഉൾപ്പെടുന്നു.", "Cut dimensions include seam and hem allowances.")}
+          </p>
+        ) : null}
+      </div>
+
+      {result.pieces.length > 0 ? (
+        <div>
+          <h4 className="mb-2 font-semibold text-foreground">
+            {bi("SVG ഡയഗ്രങ്ങൾ", "SVG Diagrams")}
+          </h4>
+          <div className="grid gap-4 md:grid-cols-2">
+            {result.pieces.map((calculatedPiece) => {
+              const svg = generatePieceSvg(calculatedPiece, { showGrid, includeDimensions });
+              const previewUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+              return (
+                <article key={calculatedPiece.pieceId} className="min-w-0 rounded-xl border bg-background p-3">
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h5 className="truncate font-semibold text-foreground">
+                        {calculatedPiece.nameMl} <span className="text-muted-foreground">· {calculatedPiece.nameEn}</span>
+                      </h5>
+                      <p className="font-mono text-xs text-muted-foreground">{calculatedPiece.code}</p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0"
+                      aria-label={bi("SVG ഡൗൺലോഡ് ചെയ്യുക", `Download SVG for ${calculatedPiece.code}`)}
+                      onClick={() => downloadPieceSvg(calculatedPiece, showGrid, includeDimensions)}
+                    >
+                      <Download className="size-4" /> {bi("ഡൗൺലോഡ്", "Download SVG")}
+                    </Button>
+                  </div>
+                  <div className="flex min-h-64 items-center justify-center overflow-hidden rounded-lg border bg-white p-2">
+                    <img
+                      src={previewUrl}
+                      alt={bi(calculatedPiece.nameMl, `${calculatedPiece.code} pattern diagram`)}
+                      className="h-auto max-h-[34rem] w-full object-contain"
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </SectionCard>
+  );
+}
