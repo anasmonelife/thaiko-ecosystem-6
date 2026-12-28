@@ -225,21 +225,7 @@ function rowToSettings(row: SettingsRow): CuttingSettings {
 export async function loadSmartCutting(
   modelId: string,
 ): Promise<{ pieces: PatternPiece[]; settings: CuttingSettings; error: string | null }> {
-  const [piecesRes, settingsRes] = await Promise.all([
-    piecesTable()
-      .select(
-        "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
-      )
-      .eq("model_id", modelId)
-      .order("sort_order", { ascending: true }),
-    settingsTable()
-      .select(
-        "model_id, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
-      )
-      .eq("model_id", modelId)
-      .maybeSingle(),
-  ]);
-
+  loadSmartCutting
   if (piecesRes.error || settingsRes.error) {
     return {
       pieces: [],
