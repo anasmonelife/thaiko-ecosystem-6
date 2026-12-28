@@ -257,6 +257,43 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
           </Block>
         ) : null}
       </TabsContent>
+                <TabsContent value="history" className="mt-4 space-y-3">
+          {snapshots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              പബ്ലിഷ് ചെയ്ത പഴയ വേർഷൻ സ്നാപ്ഷോട്ടുകൾ ഇല്ല · No published version snapshots yet.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {snapshots.map((entry) => (
+                <li
+                  key={`${entry.version}-${entry.at}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background p-3"
+                >
+                  <div>
+                    <p className="font-semibold text-foreground">v{entry.version}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(entry.at).toLocaleString()}
+                      {entry.note ? ` · ${entry.note}` : ""}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedVersion?.version === entry.version ? "default" : "outline"}
+                    onClick={() => setSelectedVersion(entry)}
+                  >
+                    {bi("കാണുക", "View")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
     </Tabs>
   );
 }
