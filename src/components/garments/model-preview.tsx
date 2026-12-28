@@ -61,22 +61,42 @@ export function ModelPreview({ model }: { model: GarmentModel }) {
   const { fabric, cutting, stitching, attachments, additionalNotes } = shown.production;
 
 
-  return (
-    <Tabs defaultValue="customer">
-      <TabsList className="grid h-auto w-full grid-cols-3">
-        <TabsTrigger value="customer" className={TAB_CLASS}>
-          <span>ഉപഭോക്താവ്</span>
-          <span className="text-xs font-normal">Customer</span>
-        </TabsTrigger>
-        <TabsTrigger value="expert" className={TAB_CLASS}>
-          <span>അളവ് വിദഗ്ധൻ</span>
-          <span className="text-xs font-normal">Measurement Expert</span>
-        </TabsTrigger>
-        <TabsTrigger value="tailor" className={TAB_CLASS}>
-          <span>ടെയ്‌ലർ</span>
-          <span className="text-xs font-normal">Tailor</span>
-        </TabsTrigger>
-      </TabsList>
+    return (
+    <div className="space-y-3">
+      {selectedVersion ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          <span>
+            {bi(
+              `വേർഷൻ v${selectedVersion.version} (പഴയ സ്നാപ്ഷോട്ട്) കാണുന്നു`,
+              `Viewing snapshot v${selectedVersion.version}`,
+            )}
+          </span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setSelectedVersion(null)}>
+            {bi("നിലവിലെ വേർഷനിലേക്ക് മടങ്ങുക", "Back to current")}
+          </Button>
+        </div>
+      ) : null}
+
+      <Tabs defaultValue="customer">
+        <TabsList className="grid h-auto w-full grid-cols-4">
+          <TabsTrigger value="customer" className={TAB_CLASS}>
+            <span>ഉപഭോക്താവ്</span>
+            <span className="text-xs font-normal">Customer</span>
+          </TabsTrigger>
+          <TabsTrigger value="expert" className={TAB_CLASS}>
+            <span>അളവ് വിദഗ്ധൻ</span>
+            <span className="text-xs font-normal">Measurement Expert</span>
+          </TabsTrigger>
+          <TabsTrigger value="tailor" className={TAB_CLASS}>
+            <span>ടെയ്‌ലർ</span>
+            <span className="text-xs font-normal">Tailor</span>
+          </TabsTrigger>
+          <TabsTrigger value="history" className={TAB_CLASS}>
+            <span>ചരിത്രം</span>
+            <span className="text-xs font-normal">History</span>
+          </TabsTrigger>
+        </TabsList>
+
 
       <TabsContent value="customer" className="mt-4">
         <div className="grid gap-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
