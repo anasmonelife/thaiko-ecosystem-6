@@ -1,5 +1,8 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { DraftingRulesEditor } from "@/components/garments/drafting-rules-editor";
+import type { MeasurementPoint } from "@/lib/garment-models";
+import type { DraftingRule } from "@/lib/cutting/types";
 
 import { Field, SectionCard } from "@/components/garments/field";
 import {
