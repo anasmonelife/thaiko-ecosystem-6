@@ -130,6 +130,8 @@ export async function deleteGarmentModel(id: string): Promise<boolean> {
     console.error("[deleteGarmentModel]", error.message);
     return false;
   }
+    const { error } = await supabase.from("garment_models").upsert(toRow(model), { onConflict: "id" });
+
 
   emit({
     models: snapshot.models.filter((item) => item.id !== id),
