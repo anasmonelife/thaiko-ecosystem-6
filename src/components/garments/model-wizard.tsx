@@ -132,7 +132,7 @@ export function ModelWizard({
     await navigate({ to: "/models" });
   }
 
-  }
+  
 
   const now = () => new Date().toISOString();
 
