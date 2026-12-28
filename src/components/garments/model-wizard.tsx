@@ -12,10 +12,16 @@ import { PreviewPublishStep } from "@/components/garments/preview-publish-step";
 import { ProductionConfigurationStep } from "@/components/garments/production-configuration-step";
 import { StatusBadge } from "@/components/garments/status-badge";
 import { SmartCuttingStep } from "@/components/garments/smart-cutting-step";
-import { loadSmartCutting, saveSmartCutting } from "@/lib/cutting/store";
+import {
+  loadDraftingRules,
+  loadSmartCutting,
+  saveDraftingRules,
+  saveSmartCutting,
+} from "@/lib/cutting/store";
 import {
   defaultCuttingSettings,
   type CuttingSettings,
+  type DraftingRule,
   type PatternPiece,
 } from "@/lib/cutting/types";
 
