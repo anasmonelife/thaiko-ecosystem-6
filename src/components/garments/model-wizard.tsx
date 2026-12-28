@@ -92,18 +92,27 @@ const [cuttingSettings, setCuttingSettings] = useState<CuttingSettings>(() =>
 
 const cuttingReadOnly = !canApprove && model.status === "published";
 
-useEffect(() => {
-  if (isNew) return;
-  let active = true;
-  void loadSmartCutting(initial.id).then((res) => {
-    if (!active || res.error) return;
-    setPatternPieces(res.pieces);
-    setCuttingSettings(res.settings);
-  });
-  return () => {
-    active = false;
-  };
-}, [initial.id, isNew]);
+  useEffect(() => {
+    if (isNew) return;
+    let active = true;
+    const version = initial.publishedVersion ?? 0;
+    void Promise.all([
+      loadSmartCutting(initial.id),
+      loadDraftingRules(initial.id, version),
+    ]).then(([cutRes, rulesRes]) => {
+      if (!active) return;
+      if (!cutRes.error) {
+        setPatternPieces(cutRes.pieces);
+        setCuttingSettings(cutRes.settings);
+      }
+      if (!rulesRes.error) {
+        setDraftingRules(rulesRes.rules);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [initial.id, initial.publishedVersion, isNew]);
 
 
   const updateModel = (next: GarmentModel) => {
