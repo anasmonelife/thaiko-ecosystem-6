@@ -101,17 +101,12 @@ export async function loadDraftingRules(
   };
 }
 
+// Replace saveDraftingRules in src/lib/cutting/store.ts
 export async function saveDraftingRules(
   modelId: string,
   modelVersion: number,
   rules: readonly DraftingRule[],
 ): Promise<{ ok: boolean; error?: string }> {
-  const { error: deleteError } = await rulesTable()
-    .delete()
-    .eq("model_id", modelId)
-    .eq("model_version", modelVersion);
-  if (deleteError) return { ok: false, error: deleteError.message };
-
   if (rules.length > 0) {
     const rows = rules.map((rule, index) => ({
       id: rule.id,
@@ -131,10 +126,26 @@ export async function saveDraftingRules(
       sort_order: index,
       is_enabled: rule.isEnabled,
     }));
-    const { error: insertError } = await rulesTable().insert(rows as never);
-    if (insertError) return { ok: false, error: insertError.message };
+
+    const { error: upsertError } = await rulesTable().upsert(rows as never, {
+      onConflict: "id",
+    });
+    if (upsertError) return { ok: false, error: upsertError.message };
   }
 
+  // Delete only rows that were removed from the list
+  const keepIds = rules.map((r) => r.id);
+  const deleteQuery = rulesTable()
+    .delete()
+    .eq("model_id", modelId)
+    .eq("model_version", modelVersion);
+
+  const { error: deleteError } =
+    keepIds.length > 0
+      ? await deleteQuery.not("id", "in", `(${keepIds.join(",")})`)
+      : await deleteQuery;
+
+  if (deleteError) return { ok: false, error: deleteError.message };
   return { ok: true };
 }
 
