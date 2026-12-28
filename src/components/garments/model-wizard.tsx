@@ -1,6 +1,7 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Save, Send, Undo2, UploadCloud } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
 import { toast } from "sonner";
 
 import { BasicInformationStep } from "@/components/garments/basic-information-step";
@@ -65,7 +66,23 @@ export function ModelWizard({
   const [saving, setSaving] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
-  const [dirty, setDirty] = useState(false);
+   const [dirty, setDirty] = useState(false);
+
+  const updateModel = (next: GarmentModel) => {
+    setDirty(true);
+    setModel(next);
+  };
+
+  useEffect(() => {
+    if (!dirty || saving) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty, saving]);
+
 
   useBlocker({
     shouldBlockFn: () =>
