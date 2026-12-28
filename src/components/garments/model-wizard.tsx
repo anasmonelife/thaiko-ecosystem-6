@@ -130,9 +130,7 @@ export function ModelWizard({
       );
       return;
     }
-    setDirty(false);
-    toast.success(message);
-    await navigate({ to: "/models" });
+  
   }
 
   const now = () => new Date().toISOString();
