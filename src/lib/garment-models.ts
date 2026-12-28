@@ -124,7 +124,14 @@ export type Production = {
   additionalNotes: string;
 };
 
-export type VersionEntry = { version: number; date: string; by: string; note: string };
+export type VersionEntry = {
+  version: number;
+  date: string;
+  by: string;
+  note: string;
+  snapshot?: Omit<GarmentModel, "history">;
+};
+
 
 export type GarmentModel = {
   id: string;
@@ -159,6 +166,15 @@ export function canManageGarmentModels(roles: readonly AppRole[]): boolean {
 export function canPublishGarmentModels(roles: readonly AppRole[]): boolean {
   return roles.includes("super_admin") || roles.includes("admin");
 }
+/** Managers plus measurement experts and tailors can view published garment models. */
+export function canViewGarmentModels(roles: readonly AppRole[]): boolean {
+  return (
+    canManageGarmentModels(roles) ||
+    roles.includes("measurement_expert") ||
+    roles.includes("tailor")
+  );
+}
+
 
 /** Admins approve models that were sent for approval; approving publishes them. */
 export function canApproveGarmentModels(roles: readonly AppRole[]): boolean {
@@ -462,14 +478,28 @@ export function submitForApproval(model: GarmentModel, now: string): GarmentMode
 export function publishModel(model: GarmentModel, now: string, by: string, note: string): GarmentModel {
   if (publishIssues(model).length > 0) throw new Error("Model is incomplete");
   const version = model.publishedVersion + 1;
-  return {
-    ...model,
+  const { history, returnReason: _returnReason, ...rest } = model;
+  const publishedBase: Omit<GarmentModel, "history"> = {
+    ...rest,
     status: "published",
     publishedVersion: version,
-    history: [...model.history, { version, date: now, by, note: note.trim() }],
     updatedAt: now,
   };
+  return {
+    ...publishedBase,
+    history: [
+      ...history,
+      {
+        version,
+        date: now,
+        by,
+        note: note.trim(),
+        snapshot: structuredClone(publishedBase),
+      },
+    ],
+  };
 }
+
 
 /** A copy starts again as an unpublished draft with its own code. */
 export function duplicateModel(
