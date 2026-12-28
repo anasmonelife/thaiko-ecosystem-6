@@ -129,11 +129,15 @@ export function BasicInformationStep({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CATEGORIES.map((category) => (
+
+                {categoryOptions.map((category) => (
                   <SelectItem key={category.id} value={category.id}>
-                    {category.ml} · {category.en}
+                    {category.name_ml} · {category.name_en}
                   </SelectItem>
                 ))}
+
+                
+           
               </SelectContent>
             </Select>
           </Field>
