@@ -573,11 +573,14 @@ export function CuttingPreviewPanel({
           </div>
 
           {layoutResult?.sheets.map((sheet) => {
-            const layoutSvg = generateLayoutSvg(sheet, {
+                        const layoutSvg = generateLayoutSvg(sheet, {
               showGrid,
               includeDimensions,
+              showRulers,
+              showCalibrationSquare: true,
               diagramConfigs: diagramConfigsById,
             });
+
             const layoutUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(layoutSvg)}`;
 
             return (
