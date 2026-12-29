@@ -111,6 +111,45 @@ export function CuttingPreviewPanel({
     }, []);
   }, [measurements]);
 
+  const [fabricMode, setFabricMode] = useState<FabricMode>("open");
+  const [materialWidthInput, setMaterialWidthInput] = useState<string>(() =>
+    settings.easeUnit === "cm" ? "112" : "44",
+  );
+  const [materialLengthInput, setMaterialLengthInput] = useState<string>(() =>
+    settings.easeUnit === "cm" ? "250" : "98",
+  );
+  const [cuttingGapInput, setCuttingGapInput] = useState<string>(() =>
+    settings.easeUnit === "cm" ? "0.65" : "0.25",
+  );
+  const [oneWayPrint, setOneWayPrint] = useState(false);
+
+  const diagramConfigsById = useMemo(() => {
+    const map: Record<string, PatternDiagramConfig> = {};
+    for (const piece of pieces) {
+      map[piece.id] = piece.diagramConfig;
+    }
+    return map;
+  }, [pieces]);
+
+  const layoutResult = useMemo(() => {
+    const width = Number(materialWidthInput);
+    const length = Number(materialLengthInput);
+    const gap = Number(cuttingGapInput);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(length) || length <= 0) {
+      return null;
+    }
+    return calculateMaterialLayout({
+      pieces: result.pieces,
+      materialWidth: width,
+      materialLength: length,
+      unit: outputUnit,
+      fabricMode,
+      gap: Number.isFinite(gap) && gap >= 0 ? gap : 0,
+      oneWayPrint,
+    });
+  }, [cuttingGapInput, fabricMode, materialLengthInput, materialWidthInput, oneWayPrint, outputUnit, result.pieces]);
+
+  
   const [sampleValues, setSampleValues] = useState<Record<string, number | null>>(() => {
     const values: Record<string, number | null> = {};
     const seen = new Set<string>();
