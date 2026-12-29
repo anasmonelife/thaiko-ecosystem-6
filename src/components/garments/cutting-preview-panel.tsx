@@ -644,11 +644,14 @@ export function CuttingPreviewPanel({
             {result.pieces.map((calculatedPiece) => {
               const diagramConfig =
                 pieces.find((piece) => piece.id === calculatedPiece.pieceId)?.diagramConfig ?? {};
-              const svg = generatePieceSvg(calculatedPiece, {
+                           const svg = generatePieceSvg(calculatedPiece, {
                 showGrid,
                 includeDimensions,
+                showPointScales,
+                showCalibrationSquare: true,
                 diagramConfig,
               });
+
               const previewUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
               return (
                 <article key={calculatedPiece.pieceId} className="min-w-0 rounded-xl border bg-background p-3">
