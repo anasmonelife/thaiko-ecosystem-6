@@ -160,7 +160,10 @@ export function CuttingPreviewPanel({
       return fields;
     }, []);
   }, [measurements]);
+  const [showRulers, setShowRulers] = useState(true);
+  const [showPointScales, setShowPointScales] = useState(true);
 
+  
   const [fabricMode, setFabricMode] = useState<FabricMode>("open");
   const [materialWidthInput, setMaterialWidthInput] = useState<string>(() =>
     settings.easeUnit === "cm" ? "112" : "44",
