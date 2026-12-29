@@ -253,10 +253,8 @@ function MeasurementsPage() {
           <div className="p-8 text-center text-sm text-muted-foreground">
             ലോഡ് ചെയ്യുന്നു... (Loading measurements...)
           </div>
-        ) : measurementsQuery.<p className="mt-1 text-sm text-muted-foreground">
-  പുതിയ അളവ് ചേർക്കാൻ മുകളിലെ ബട്ടൺ അമർത്തുക (Click the button above to record a new measurement).
-</p>
-isError ? (
+          ) : measurementsQuery.isError ? (
+
           <div className="p-8 text-center text-sm text-destructive">
             അളവുകൾ ലോഡ് ചെയ്യാനായില്ല (Failed to load measurements).
           </div>
