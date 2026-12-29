@@ -1,3 +1,5 @@
+import type { MeasurementPoint, MeasurementUnit } from "@/lib/garment-models";
+
 export const MEASUREMENT_STATUSES = ["draft", "submitted", "approved"] as const;
 
 export type MeasurementStatus = (typeof MEASUREMENT_STATUSES)[number];
@@ -20,10 +22,18 @@ export interface CustomerMeasurementRecord {
   updated_at: string;
 }
 
+export interface MeasurementCustomerOption {
+  id: string;
+  full_name: string;
+  phone: string;
+}
+
 export interface MeasurementModelOption {
   id: string;
   name: string;
   code: string;
+  published_version: number;
+  measurements: MeasurementPoint[];
 }
 
 export interface MeasurementSummaryRow extends CustomerMeasurementRecord {
@@ -44,6 +54,17 @@ export interface MeasurementFilters {
   tab: MeasurementTab;
   search: string;
   modelId: string;
+}
+
+export interface MeasurementInput {
+  id?: string;
+  customer_id: string;
+  model_id: string;
+  model_version: number;
+  unit: MeasurementUnit;
+  values: Record<string, number>;
+  notes: string | null;
+  status: "draft" | "submitted";
 }
 
 export const MEASUREMENT_STATUS_LABELS: Record<MeasurementStatus, { ml: string; en: string }> = {
@@ -93,4 +114,36 @@ export function filterMeasurements(
 
     return nameMatch || phoneMatch;
   });
+}
+
+export function validateMeasurementValues(
+  points: readonly MeasurementPoint[],
+  rawValues: Record<string, string>,
+  status: "draft" | "submitted",
+): { values: Record<string, number>; error: string | null } {
+  const values: Record<string, number> = {};
+
+  for (const point of points) {
+    const text = (rawValues[point.id] ?? "").trim();
+    if (!text) {
+      if (status === "submitted" && point.required) {
+        return {
+          values: {},
+          error: `${point.nameMl || point.name} (${point.name}) നിർബന്ധമാണ് — സമർപ്പിക്കും മുമ്പ് നൽകുക. (Required before submitting.)`,
+        };
+      }
+      continue;
+    }
+
+    const num = Number(text);
+    if (!Number.isFinite(num) || num <= 0) {
+      return {
+        values: {},
+        error: `${point.nameMl || point.name} (${point.name}) — സാധുവായ അളവ് (0-ൽ കൂടുതൽ) നൽകുക. (Enter a valid number greater than 0.)`,
+      };
+    }
+    values[point.id] = num;
+  }
+
+  return { values, error: null };
 }
