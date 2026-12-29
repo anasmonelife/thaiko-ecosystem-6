@@ -623,6 +623,31 @@ function ProductsPage() {
                   />
                 </label>
               </div>
+              <div className="flex gap-2">
+                <Input
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://example.com/product.jpg"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddImageUrl();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAddImageUrl}
+                  disabled={!imageUrlInput.trim() || form.images.length >= 8}
+                >
+                  {bi("ചേർക്കുക", "Add")}
+                </Button>
+              </div>
+
+              
             </div>
 
             <div className="flex flex-wrap gap-6 pt-1">
