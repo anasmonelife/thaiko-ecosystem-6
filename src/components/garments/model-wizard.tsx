@@ -175,12 +175,7 @@ void Promise.all([
       );
       return;
     }
-    if (!cuttingReadOnly) {
-     // Around line 177 (inside persist)
-const version = next.publishedVersion ?? 0;
-const cutRes = await saveSmartCutting(next.id, version, patternPieces, cuttingSettings);
-if (!cutRes.ok) { ... }
-const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
+  src/components/garments/model-wizard.tsx
 
         setSaving(false);
         toast.error(
