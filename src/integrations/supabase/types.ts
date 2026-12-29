@@ -14,6 +14,179 @@ export type Database = {
   }
   public: {
     Tables: {
+      customer_measurements: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          measured_at: string
+          measured_by: string
+          model_id: string
+          model_version: number
+          notes: string | null
+          status: string
+          unit: string
+          updated_at: string
+          values: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          measured_at?: string
+          measured_by?: string
+          model_id: string
+          model_version?: number
+          notes?: string | null
+          status?: string
+          unit?: string
+          updated_at?: string
+          values?: NonNullable<Json>
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          measured_at?: string
+          measured_by?: string
+          model_id?: string
+          model_version?: number
+          notes?: string | null
+          status?: string
+          unit?: string
+          updated_at?: string
+          values?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_measurements_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_measurements_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customers: {
+        Row: {
+          address_note: string | null
+          created_at: string
+          created_by: string
+          full_name: string
+          id: string
+          panchayath_id: string | null
+          phone: string
+          updated_at: string
+          ward_number: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_note?: string | null
+          created_at?: string
+          created_by?: string
+          full_name: string
+          id?: string
+          panchayath_id?: string | null
+          phone: string
+          updated_at?: string
+          ward_number?: number | null
+        }
+        Update: {
+          address_note?: string | null
+          created_at?: string
+          created_by?: string
+          full_name?: string
+          id?: string
+          panchayath_id?: string | null
+          phone?: string
+          updated_at?: string
+          ward_number?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_panchayath_id_fkey"
+            columns: ["panchayath_id"]
+            isOneToOne: false
+            referencedRelation: "panchayaths"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cutting_forecasts: {
+        Row: {
+          created_at: string
+          created_by: string
+          customer_measurement_id: string
+          cutting_plan_snapshot: NonNullable<Json>
+          fabric_mode: string
+          id: string
+          layout_snapshot: NonNullable<Json>
+          material_length: number
+          material_width: number
+          model_id: string
+          model_version: number
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          customer_measurement_id: string
+          cutting_plan_snapshot: NonNullable<Json>
+          fabric_mode: string
+          id?: string
+          layout_snapshot: NonNullable<Json>
+          material_length: number
+          material_width: number
+          model_id: string
+          model_version?: number
+          unit?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          customer_measurement_id?: string
+          cutting_plan_snapshot?: NonNullable<Json>
+          fabric_mode?: string
+          id?: string
+          layout_snapshot?: NonNullable<Json>
+          material_length?: number
+          material_width?: number
+          model_id?: string
+          model_version?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cutting_forecasts_customer_measurement_id_fkey"
+            columns: ["customer_measurement_id"]
+            isOneToOne: false
+            referencedRelation: "customer_measurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cutting_forecasts_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       design_options: {
         Row: {
           category_id: string | null
