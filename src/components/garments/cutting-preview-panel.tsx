@@ -601,9 +601,16 @@ export function CuttingPreviewPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() =>
-                      downloadLayoutSvg(sheet, showGrid, includeDimensions, diagramConfigsById)
+                                       onClick={() =>
+                      downloadLayoutSvg(
+                        sheet,
+                        showGrid,
+                        includeDimensions,
+                        showRulers,
+                        diagramConfigsById,
+                      )
                     }
+
                   >
                     <Download className="size-4" />{" "}
                     {bi("ലേഔട്ട് ഡൗൺലോഡ്", "Download Layout SVG")}
