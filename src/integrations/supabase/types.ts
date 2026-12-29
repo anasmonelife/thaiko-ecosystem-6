@@ -314,10 +314,11 @@ export type Database = {
           fabric_type?: string
           fit_type?: string
           front_back_distribution?: NonNullable<Json>
-          lining_config?: NonNullable<Json>
-                   model_id?: string
+                  lining_config?: NonNullable<Json>
+          model_id: string
           model_version?: number
           shoulder_adjustment?: number
+
 
           updated_at?: string
           updated_by?: string | null
