@@ -67,9 +67,7 @@ function Index() {
           </Link>
         </div>
 
-          ലോഗിൻ ചെയ്യുക <span className="text-sm font-normal opacity-80">(Sign in)</span>
-          <ArrowRight className="size-5" />
-        </Link>
+          
 
         <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {HIGHLIGHTS.map(({ icon: Icon, ml, en }) => (
