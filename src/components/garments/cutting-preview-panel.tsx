@@ -1,5 +1,11 @@
 import { Download } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+  calculateMaterialLayout,
+  type FabricLayoutSheet,
+  type FabricMode,
+} from "@/lib/cutting/layout-engine";
+import { generateLayoutSvg } from "@/lib/cutting/layout-svg-generator";
 
 import { Field, SectionCard } from "@/components/garments/field";
 import { Badge } from "@/components/ui/badge";
