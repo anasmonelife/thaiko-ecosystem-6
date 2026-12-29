@@ -1,124 +1,163 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toProductSlug, type Product, type ProductCategory, type ProductFormInput } from "./types";
 
-function dbTable(name: "product_categories" | "products") {
-  return (supabase as unknown as {
-    from: (tableName: string) => ReturnType<typeof supabase.from>;
-  }).from(name);
+interface DbGarmentCategoryRow {
+  id: string;
+  code_prefix: string;
+  name_ml: string;
+  name_en: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
-function mapCategory(row: Record<string, unknown>): ProductCategory {
+interface DbProductRow {
+  id: string;
+  category_id: string | null;
+  sku: string | null;
+  slug: string;
+  name_ml: string;
+  name: string;
+  description_ml: string;
+  description: string;
+  price: number | string;
+  sale_price: number | string | null;
+  stock_quantity: number;
+  images: unknown;
+  is_active: boolean;
+  is_featured: boolean;
+  display_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const PRODUCT_COLUMNS =
+  "id, category_id, sku, slug, name_ml, name, description_ml, description, price, sale_price, stock_quantity, images, is_active, is_featured, display_order, created_by, created_at, updated_at";
+
+const CATEGORY_COLUMNS =
+  "id, code_prefix, name_ml, name_en, sort_order, is_active, created_at, updated_at";
+
+function parseImages(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is string => typeof item === "string");
+}
+
+function mapCategory(row: DbGarmentCategoryRow): ProductCategory {
   return {
-    id: String(row["id"] ?? ""),
-    slug: String(row["slug"] ?? ""),
-    nameMl: String(row["name_ml"] ?? ""),
-    nameEn: String(row["name_en"] ?? ""),
-    descriptionMl: String(row["description_ml"] ?? ""),
-    descriptionEn: String(row["description_en"] ?? ""),
-    imageUrl: typeof row["image_url"] === "string" ? row["image_url"] : null,
-    sortOrder: Number(row["sort_order"] ?? 0),
-    isActive: Boolean(row["is_active"]),
-    createdAt: String(row["created_at"] ?? ""),
-    updatedAt: String(row["updated_at"] ?? ""),
+    id: row.id,
+    codePrefix: row.code_prefix,
+    nameMl: row.name_ml,
+    nameEn: row.name_en,
+    sortOrder: row.sort_order,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
-function mapProduct(row: Record<string, unknown>): Product {
-  const rawImages = row["images"];
-  const images = Array.isArray(rawImages)
-    ? rawImages.filter((item): item is string => typeof item === "string")
-    : [];
-
+function mapProduct(row: DbProductRow): Product {
   return {
-    id: String(row["id"] ?? ""),
-    categoryId: typeof row["category_id"] === "string" ? row["category_id"] : null,
-    sku: String(row["sku"] ?? ""),
-    slug: String(row["slug"] ?? ""),
-    nameMl: String(row["name_ml"] ?? ""),
-    nameEn: String(row["name_en"] ?? ""),
-    descriptionMl: String(row["description_ml"] ?? ""),
-    descriptionEn: String(row["description_en"] ?? ""),
-    price: Number(row["price"] ?? 0),
-    salePrice: row["sale_price"] === null || row["sale_price"] === undefined ? null : Number(row["sale_price"]),
-    stockQty: Number(row["stock_qty"] ?? 0),
-    images,
-    isActive: Boolean(row["is_active"]),
-    isFeatured: Boolean(row["is_featured"]),
-    sortOrder: Number(row["sort_order"] ?? 0),
-    createdBy: typeof row["created_by"] === "string" ? row["created_by"] : null,
-    createdAt: String(row["created_at"] ?? ""),
-    updatedAt: String(row["updated_at"] ?? ""),
+    id: row.id,
+    categoryId: row.category_id,
+    sku: row.sku ?? "",
+    slug: row.slug,
+    nameMl: row.name_ml,
+    nameEn: row.name,
+    descriptionMl: row.description_ml,
+    descriptionEn: row.description,
+    price: Number(row.price),
+    salePrice: row.sale_price === null ? null : Number(row.sale_price),
+    stockQty: Number(row.stock_quantity),
+    images: parseImages(row.images),
+    isActive: row.is_active,
+    isFeatured: row.is_featured,
+    sortOrder: Number(row.display_order),
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
 export async function fetchAllProductCategories(): Promise<ProductCategory[]> {
-  const { data, error } = await dbTable("product_categories")
-    .select("*")
+  const { data, error } = await supabase
+    .from("garment_categories")
+    .select(CATEGORY_COLUMNS)
     .order("sort_order", { ascending: true })
     .order("name_en", { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((row) => mapCategory(row as unknown as Record<string, unknown>));
+  const rows = (data ?? []) as unknown as DbGarmentCategoryRow[];
+  return rows.map((row) => mapCategory(row));
 }
 
 export async function fetchAllProducts(): Promise<Product[]> {
-  const { data, error } = await dbTable("products")
-    .select("*")
-    .order("sort_order", { ascending: true })
+  const { data, error } = await supabase
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .order("display_order", { ascending: true })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((row) => mapProduct(row as unknown as Record<string, unknown>));
+  const rows = (data ?? []) as unknown as DbProductRow[];
+  return rows.map((row) => mapProduct(row));
 }
 
 export async function createProduct(input: ProductFormInput, userId: string): Promise<Product> {
   const slugBase = toProductSlug(input.nameEn) || toProductSlug(input.sku) || "product";
   const slug = `${slugBase}-${toProductSlug(input.sku)}`;
 
-  const { data, error } = await dbTable("products")
-    .insert({
-      category_id: input.categoryId,
-      sku: input.sku.toUpperCase(),
-      slug,
-      name_ml: input.nameMl,
-      name_en: input.nameEn,
-      description_ml: input.descriptionMl,
-      description_en: input.descriptionEn,
-      price: input.price,
-      sale_price: input.salePrice,
-      stock_qty: input.stockQty,
-      images: input.images,
-      is_active: input.isActive,
-      is_featured: input.isFeatured,
-      sort_order: input.sortOrder,
-      created_by: userId,
-    } as never)
-    .select("*")
+  const payload = {
+    category_id: input.categoryId,
+    sku: input.sku.toUpperCase(),
+    slug,
+    name_ml: input.nameMl,
+    name: input.nameEn,
+    description_ml: input.descriptionMl,
+    description: input.descriptionEn,
+    price: input.price,
+    sale_price: input.salePrice,
+    stock_quantity: input.stockQty,
+    images: input.images,
+    is_active: input.isActive,
+    is_featured: input.isFeatured,
+    display_order: input.sortOrder,
+    created_by: userId,
+  };
+
+  const { data, error } = await supabase
+    .from("products")
+    .insert(payload as never)
+    .select(PRODUCT_COLUMNS)
     .single();
   if (error) throw error;
-  return mapProduct(data as unknown as Record<string, unknown>);
+  return mapProduct(data as unknown as DbProductRow);
 }
 
 export async function updateProduct(id: string, input: ProductFormInput): Promise<Product> {
-  const { data, error } = await dbTable("products")
-    .update({
-      category_id: input.categoryId,
-      sku: input.sku.toUpperCase(),
-      name_ml: input.nameMl,
-      name_en: input.nameEn,
-      description_ml: input.descriptionMl,
-      description_en: input.descriptionEn,
-      price: input.price,
-      sale_price: input.salePrice,
-      stock_qty: input.stockQty,
-      images: input.images,
-      is_active: input.isActive,
-      is_featured: input.isFeatured,
-      sort_order: input.sortOrder,
-    } as never)
+  const payload = {
+    category_id: input.categoryId,
+    sku: input.sku.toUpperCase(),
+    name_ml: input.nameMl,
+    name: input.nameEn,
+    description_ml: input.descriptionMl,
+    description: input.descriptionEn,
+    price: input.price,
+    sale_price: input.salePrice,
+    stock_quantity: input.stockQty,
+    images: input.images,
+    is_active: input.isActive,
+    is_featured: input.isFeatured,
+    display_order: input.sortOrder,
+  };
+
+  const { data, error } = await supabase
+    .from("products")
+    .update(payload as never)
     .eq("id", id)
-    .select("*")
+    .select(PRODUCT_COLUMNS)
     .single();
   if (error) throw error;
-  return mapProduct(data as unknown as Record<string, unknown>);
+  return mapProduct(data as unknown as DbProductRow);
 }
 
 export async function toggleProductFlag(
@@ -126,13 +165,14 @@ export async function toggleProductFlag(
   field: "is_active" | "is_featured",
   value: boolean,
 ): Promise<void> {
-  const { error } = await dbTable("products")
+  const { error } = await supabase
+    .from("products")
     .update({ [field]: value } as never)
     .eq("id", id);
   if (error) throw error;
 }
 
 export async function deleteProduct(id: string): Promise<void> {
-  const { error } = await dbTable("products").delete().eq("id", id);
+  const { error } = await supabase.from("products").delete().eq("id", id);
   if (error) throw error;
 }
