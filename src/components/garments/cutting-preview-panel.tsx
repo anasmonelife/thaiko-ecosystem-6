@@ -131,24 +131,6 @@ export function CuttingPreviewPanel({
     return map;
   }, [pieces]);
 
-  const layoutResult = useMemo(() => {
-    const width = Number(materialWidthInput);
-    const length = Number(materialLengthInput);
-    const gap = Number(cuttingGapInput);
-    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(length) || length <= 0) {
-      return null;
-    }
-    return calculateMaterialLayout({
-      pieces: result.pieces,
-      materialWidth: width,
-      materialLength: length,
-      unit: outputUnit,
-      fabricMode,
-      gap: Number.isFinite(gap) && gap >= 0 ? gap : 0,
-      oneWayPrint,
-    });
-  }, [cuttingGapInput, fabricMode, materialLengthInput, materialWidthInput, oneWayPrint, outputUnit, result.pieces]);
-
   
   const [sampleValues, setSampleValues] = useState<Record<string, number | null>>(() => {
     const values: Record<string, number | null> = {};
@@ -188,6 +170,25 @@ export function CuttingPreviewPanel({
       }),
     [calculationMeasurements, measurementUnit, outputUnit, pieces, rules, settings],
   );
+
+  const layoutResult = useMemo(() => {
+    const width = Number(materialWidthInput);
+    const length = Number(materialLengthInput);
+    const gap = Number(cuttingGapInput);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(length) || length <= 0) {
+      return null;
+    }
+    return calculateMaterialLayout({
+      pieces: result.pieces,
+      materialWidth: width,
+      materialLength: length,
+      unit: outputUnit,
+      fabricMode,
+      gap: Number.isFinite(gap) && gap >= 0 ? gap : 0,
+      oneWayPrint,
+    });
+  }, [cuttingGapInput, fabricMode, materialLengthInput, materialWidthInput, oneWayPrint, outputUnit, result.pieces]);
+
 
   return (
     <SectionCard
@@ -410,7 +411,6 @@ export function CuttingPreviewPanel({
         ) : null}
       </div>
 
-      {result.pieces.length > 0 ? (
             {result.pieces.length > 0 ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -550,6 +550,7 @@ export function CuttingPreviewPanel({
         </div>
       ) : null}
 
+      {result.pieces.length > 0 ? (
         <div>
           <h4 className="mb-2 font-semibold text-foreground">
             {bi("SVG ഡയഗ്രങ്ങൾ", "SVG Diagrams")}
