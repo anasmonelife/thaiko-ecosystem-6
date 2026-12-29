@@ -6,6 +6,15 @@ import type { PatternDiagramConfig } from "./types";
 export interface LayoutSvgOptions {
   showGrid?: boolean;
   includeDimensions?: boolean;
+  /** Top horizontal and left vertical fabric scale rulers. Default: true. */
+  showRulers?: boolean;
+  /** Printable calibration square (1 inch or 5 cm) drawn at the layout's scale. Default: true. */
+  showCalibrationSquare?: boolean;
+  /**
+   * When true the SVG carries physical width/height (in / cm), so printing it at 100%
+   * gives a true-size layout. Use for downloads; on-screen previews stay in pixels.
+   */
+  actualSize?: boolean;
   diagramConfigs?: Record<string, PatternDiagramConfig>;
   /** Target max width for the rendered fabric rectangle in px. */
   maxFabricWidthPx?: number;
@@ -26,7 +35,8 @@ function fmt(n: number): string {
 
 /**
  * Generates a single shared-scale SVG showing all pieces placed on a customer's
- * material sheet, with unused/remaining fabric, fold/selvedge edge, and any overflow pieces.
+ * material sheet, with unused/remaining fabric, fold/selvedge edge, fabric scale rulers,
+ * calibration square, and any overflow pieces.
  */
 export function generateLayoutSvg(
   sheet: FabricLayoutSheet,
@@ -34,32 +44,47 @@ export function generateLayoutSvg(
 ): string {
   const showGrid = options.showGrid ?? true;
   const includeDimensions = options.includeDimensions ?? true;
+  const showRulers = options.showRulers ?? true;
+  const showCalibrationSquare = options.showCalibrationSquare ?? true;
+  const actualSize = options.actualSize ?? false;
   const diagramConfigs = options.diagramConfigs ?? {};
   const maxFabricW = options.maxFabricWidthPx ?? 520;
-
-  const padLeft = 52;
-  const padRight = 56;
-  const padTop = 78;
-  const padBottom = 42;
 
   const scale = maxFabricW / Math.max(sheet.usableWidth, 1);
   const fabricW = sheet.usableWidth * scale;
   const fabricH = sheet.materialLength * scale;
   const usedH = sheet.usedLength * scale;
 
+  const rulerDepth = showRulers ? 22 : 0;
+  const edgeLabelOffset = showRulers ? rulerDepth + 14 : 14;
+  const padLeft = showRulers ? 74 : 52;
+  const padRight = 56;
+  const padTop = showRulers ? 102 : 78;
+
   const overflowRows = sheet.overflow.length > 0 ? Math.ceil(sheet.overflow.length / 3) : 0;
   const overflowBandH = overflowRows > 0 ? 44 + overflowRows * 68 : 0;
 
+  const calUnits = sheet.unit === "cm" ? 5 : 1;
+  const calPx = calUnits * scale;
+  const calBandH = showCalibrationSquare ? Math.max(calPx, 28) + 18 : 0;
+  const footerNoteH = showCalibrationSquare || showRulers ? 42 : 24;
+  const padBottom = calBandH + footerNoteH;
+
   const canvasW = Math.max(Math.ceil(fabricW + padLeft + padRight), 520);
   const canvasH = Math.ceil(padTop + fabricH + overflowBandH + padBottom);
-  const fx = Math.round((canvasW - fabricW) / 2);
+  const fx = Math.round((canvasW - fabricW + (showRulers ? 12 : 0)) / 2);
   const fy = padTop;
+
+  const svgUnit = sheet.unit === "cm" ? "cm" : "in";
+  const physicalSizeAttrs = actualSize
+    ? ` width="${(canvasW / scale).toFixed(2)}${svgUnit}" height="${(canvasH / scale).toFixed(2)}${svgUnit}" data-actual-size="true"`
+    : ` width="${canvasW}" height="${canvasH}"`;
 
   const modeLabel = sheet.fabricMode === "folded" ? "Folded (Double Layer)" : "Open (Single Layer)";
   const title = `${sheet.labelEn} — ${modeLabel}`;
 
   const parts: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvasW} ${canvasH}" width="${canvasW}" height="${canvasH}" role="img" aria-label="${escapeXml(title)}" data-layout-group="${sheet.group}" data-fabric-mode="${sheet.fabricMode}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvasW} ${canvasH}"${physicalSizeAttrs} role="img" aria-label="${escapeXml(title)}" data-layout-group="${sheet.group}" data-fabric-mode="${sheet.fabricMode}" data-unit="${sheet.unit}">`,
     `<rect x="0" y="0" width="${canvasW}" height="${canvasH}" fill="#ffffff" />`,
     // Header summary
     `<text x="${fmt(canvasW / 2)}" y="24" font-family="sans-serif" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">${escapeXml(sheet.labelMl)} · ${escapeXml(sheet.labelEn)}</text>`,
@@ -92,15 +117,77 @@ export function generateLayoutSvg(
     parts.push(`</g>`);
   }
 
+  // Fabric scale rulers (top horizontal + left vertical)
+  if (showRulers) {
+    const minorStep = 1;
+    const majorStep = sheet.unit === "cm" ? 10 : 6;
+    const midStep = sheet.unit === "cm" ? 5 : 3;
+    const rulerTopY = fy - rulerDepth;
+    const rulerLeftX = fx - rulerDepth;
+
+    parts.push(
+      `<g data-layer="fabric-rulers" data-unit="${sheet.unit}">`,
+      // Top horizontal ruler bar
+      `<g data-layer="ruler-top">`,
+      `<rect x="${fmt(fx)}" y="${fmt(rulerTopY)}" width="${fmt(fabricW)}" height="${rulerDepth}" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8" />`,
+    );
+
+    const maxX = Math.floor(sheet.usableWidth + 1e-6);
+    for (let u = 0; u <= maxX; u += minorStep) {
+      const tx = fx + u * scale;
+      if (tx > fx + fabricW + 0.5) break;
+      const isMajor = u % majorStep === 0;
+      const isMid = !isMajor && u % midStep === 0;
+      const tickH = isMajor ? 10 : isMid ? 7 : 4;
+      parts.push(
+        `<line x1="${fmt(tx)}" y1="${fmt(fy - tickH)}" x2="${fmt(tx)}" y2="${fmt(fy)}" stroke="${isMajor ? "#0f172a" : "#64748b"}" stroke-width="${isMajor ? "0.9" : "0.6"}" />`,
+      );
+      if (isMajor) {
+        parts.push(
+          `<text x="${fmt(tx)}" y="${fmt(rulerTopY + 9)}" font-family="sans-serif" font-size="7.5" font-weight="600" fill="#0f172a" text-anchor="${u === 0 ? "start" : "middle"}">${u}</text>`,
+        );
+      }
+    }
+    parts.push(
+      `<text x="${fmt(fx + fabricW + 4)}" y="${fmt(rulerTopY + 12)}" font-family="sans-serif" font-size="7.5" font-weight="700" fill="#475569">${sheet.unit}</text>`,
+      `</g>`,
+      // Left vertical ruler bar
+      `<g data-layer="ruler-left">`,
+      `<rect x="${fmt(rulerLeftX)}" y="${fmt(fy)}" width="${rulerDepth}" height="${fmt(fabricH)}" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8" />`,
+    );
+
+    const maxY = Math.floor(sheet.materialLength + 1e-6);
+    for (let u = 0; u <= maxY; u += minorStep) {
+      const ty = fy + u * scale;
+      if (ty > fy + fabricH + 0.5) break;
+      const isMajor = u % majorStep === 0;
+      const isMid = !isMajor && u % midStep === 0;
+      const tickW = isMajor ? 10 : isMid ? 7 : 4;
+      parts.push(
+        `<line x1="${fmt(fx - tickW)}" y1="${fmt(ty)}" x2="${fmt(fx)}" y2="${fmt(ty)}" stroke="${isMajor ? "#0f172a" : "#64748b"}" stroke-width="${isMajor ? "0.9" : "0.6"}" />`,
+      );
+      if (isMajor) {
+        parts.push(
+          `<text x="${fmt(rulerLeftX + 10)}" y="${fmt(ty + (u === 0 ? 7 : 2.5))}" font-family="sans-serif" font-size="7" font-weight="600" fill="#0f172a" text-anchor="end">${u}</text>`,
+        );
+      }
+    }
+    parts.push(
+      `<text x="${fmt(rulerLeftX + rulerDepth / 2)}" y="${fmt(fy + fabricH + 10)}" font-family="sans-serif" font-size="7.5" font-weight="700" fill="#475569" text-anchor="middle">${sheet.unit}</text>`,
+      `</g>`,
+      `</g>`,
+    );
+  }
+
   // Edge markers: Fold edge on left (folded mode) or Selvedge edges (open mode)
   if (sheet.fabricMode === "folded") {
     parts.push(
       `<line data-layer="fold-edge" x1="${fmt(fx)}" y1="${fmt(fy)}" x2="${fmt(fx)}" y2="${fmt(fy + fabricH)}" stroke="#0284c7" stroke-width="3" />`,
-      `<text x="${fmt(fx - 14)}" y="${fmt(fy + fabricH / 2)}" font-family="sans-serif" font-size="9" font-weight="600" fill="#0369a1" text-anchor="middle" transform="rotate(-90 ${fmt(fx - 14)} ${fmt(fy + fabricH / 2)})">FOLD EDGE / മടക്ക്</text>`,
+      `<text x="${fmt(fx - edgeLabelOffset)}" y="${fmt(fy + fabricH / 2)}" font-family="sans-serif" font-size="9" font-weight="600" fill="#0369a1" text-anchor="middle" transform="rotate(-90 ${fmt(fx - edgeLabelOffset)} ${fmt(fy + fabricH / 2)})">FOLD EDGE / മടക്ക്</text>`,
     );
   } else {
     parts.push(
-      `<text x="${fmt(fx - 14)}" y="${fmt(fy + fabricH / 2)}" font-family="sans-serif" font-size="8.5" fill="#64748b" text-anchor="middle" transform="rotate(-90 ${fmt(fx - 14)} ${fmt(fy + fabricH / 2)})">SELVEDGE / കര</text>`,
+      `<text x="${fmt(fx - edgeLabelOffset)}" y="${fmt(fy + fabricH / 2)}" font-family="sans-serif" font-size="8.5" fill="#64748b" text-anchor="middle" transform="rotate(-90 ${fmt(fx - edgeLabelOffset)} ${fmt(fy + fabricH / 2)})">SELVEDGE / കര</text>`,
     );
   }
 
@@ -157,8 +244,9 @@ export function generateLayoutSvg(
 
   // Overall fabric dimensions
   if (includeDimensions) {
+    const widthLabelY = fy - rulerDepth - 6;
     parts.push(
-      `<text x="${fmt(fx + fabricW / 2)}" y="${fmt(fy - 6)}" font-family="sans-serif" font-size="9.5" fill="#0f172a" text-anchor="middle">Width: ${formatCalculatedValue(sheet.usableWidth)} ${sheet.unit}${sheet.fabricMode === "folded" ? ` (half of ${formatCalculatedValue(sheet.materialWidth)})` : ""}</text>`,
+      `<text x="${fmt(fx + fabricW / 2)}" y="${fmt(widthLabelY)}" font-family="sans-serif" font-size="9.5" fill="#0f172a" text-anchor="middle">Width: ${formatCalculatedValue(sheet.usableWidth)} ${sheet.unit}${sheet.fabricMode === "folded" ? ` (half of ${formatCalculatedValue(sheet.materialWidth)})` : ""}</text>`,
       `<text x="${fmt(fx + fabricW + 16)}" y="${fmt(fy + fabricH / 2)}" font-family="sans-serif" font-size="9.5" fill="#0f172a" text-anchor="middle" transform="rotate(90 ${fmt(fx + fabricW + 16)} ${fmt(fy + fabricH / 2)})">Length: ${formatCalculatedValue(sheet.materialLength)} ${sheet.unit}</text>`,
     );
   }
@@ -192,8 +280,29 @@ export function generateLayoutSvg(
     parts.push(`</g>`);
   }
 
+  // Calibration square: exactly 1 inch / 5 cm at this layout's scale
+  if (showCalibrationSquare) {
+    const calTop = fy + fabricH + overflowBandH + 14;
+    const calLabel = sheet.unit === "cm" ? "5 cm × 5 cm" : "1 inch × 1 inch";
+    const textX = fx + calPx + 10;
+    parts.push(
+      `<g data-layer="calibration-square" data-size="${calUnits}" data-unit="${sheet.unit}">`,
+      `<rect x="${fmt(fx)}" y="${fmt(calTop)}" width="${fmt(calPx)}" height="${fmt(calPx)}" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />`,
+      `<text x="${fmt(textX)}" y="${fmt(calTop + 10)}" font-family="sans-serif" font-size="8.5" font-weight="700" fill="#0f172a">Calibration / കാലിബ്രേഷൻ: ${calLabel}</text>`,
+      `<text x="${fmt(textX)}" y="${fmt(calTop + 21)}" font-family="sans-serif" font-size="7.5" fill="#475569">${actualSize ? "Must measure exactly this size on the printed page" : "Drawn to this layout's scale (screen preview is not actual size)"}</text>`,
+      `</g>`,
+    );
+  }
+
+  // Footer notes
+  if (showCalibrationSquare || showRulers) {
+    parts.push(
+      `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 31)}" font-family="sans-serif" font-size="7.5" font-weight="600" fill="#b45309" text-anchor="middle">Print the downloaded SVG at 100% Actual Size (Fit to Page OFF)</text>`,
+      `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 20)}" font-family="sans-serif" font-size="7.5" font-weight="600" fill="#b45309" text-anchor="middle">Verify the calibration square with a physical ruler before cutting</text>`,
+    );
+  }
   parts.push(
-    `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 12)}" font-family="sans-serif" font-size="8" fill="#64748b" text-anchor="middle">Visual guide only — verify fit, grainline, and print direction on sample fabric before production cutting</text>`,
+    `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 9)}" font-family="sans-serif" font-size="8" fill="#64748b" text-anchor="middle">Visual guide only — verify fit, grainline, and print direction on sample fabric before production cutting</text>`,
     `</svg>`,
   );
 
