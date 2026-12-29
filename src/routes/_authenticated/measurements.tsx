@@ -1,23 +1,33 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { ClipboardList, FileEdit, Plus, Ruler, Search, Send, ShieldAlert } from "lucide-react";
-import { toast } from "sonner";
 
+import { MeasurementEntryDialog } from "@/components/measurements/measurement-entry-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { listMeasurementModels, listMeasurements } from "@/lib/measurements/store";
+import {
+  listMeasurementCustomers,
+  listMeasurementModels,
+  listMeasurements,
+} from "@/lib/measurements/store";
 import {
   countMeasurementsByStatus,
   filterMeasurements,
   MEASUREMENT_STATUS_LABELS,
   type MeasurementStatus,
+  type MeasurementSummaryRow,
   type MeasurementTab,
 } from "@/lib/measurements/types";
 import { canRecordMeasurements } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated/measurements")({
+  beforeLoad: ({ context }) => {
+    if (!canRecordMeasurements(context.me.roles)) {
+      throw redirect({ to: "/dashboard" });
+    }
+  },
   head: () => ({
     meta: [
       { title: "അളവുകൾ (Measurements) | THAIKO" },
