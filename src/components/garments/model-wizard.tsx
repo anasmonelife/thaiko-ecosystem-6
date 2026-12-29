@@ -191,16 +191,9 @@ void Promise.all([
       const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
 
 
-        setSaving(false);
-        toast.error(
-          bi(
-            "കട്ടിംഗ് ക്രമീകരണങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല",
-            "Could not save Smart Cutting settings",
-          ),
-        );
         return;
       }
-      const version = next.publishedVersion ?? 0;
+     
       const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
       if (!rulesRes.ok) {
         setSaving(false);
