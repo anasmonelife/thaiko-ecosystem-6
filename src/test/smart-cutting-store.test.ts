@@ -32,7 +32,7 @@ function createMockQuery(table: string) {
     },
     upsert: (input: Row | Row[], options?: { onConflict?: string }) => {
       mode = "upsert";
-      const conflictKey = options?.onConflict ?? "id";
+      const conflictKeys = (options?.onConflict ?? "id").split(",").map((key) => key.trim());
       const payload = Array.isArray(input) ? input : [input];
       return Promise.resolve().then(() => {
         if (forceError && (!failTable || failTable === table)) {
@@ -40,7 +40,7 @@ function createMockQuery(table: string) {
         }
         const rows = [...getRows()];
         for (const next of payload) {
-          const idx = rows.findIndex((r) => r[conflictKey] === next[conflictKey]);
+          const idx = rows.findIndex((r) => conflictKeys.every((key) => r[key] === next[key]));
           if (idx >= 0) rows[idx] = { ...rows[idx], ...next };
           else rows.push({ ...next });
         }
@@ -104,7 +104,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 const { loadSmartCutting, saveSmartCutting } = await import("@/lib/cutting/store");
 
-function sampleSettings(modelId: string): CuttingSettings {
+function sampleSettings(modelId: string, overrides: Partial<CuttingSettings> = {}): CuttingSettings {
   return {
     ...defaultCuttingSettings(modelId),
     fitType: "regular",
@@ -112,6 +112,7 @@ function sampleSettings(modelId: string): CuttingSettings {
     easeConfig: { bust: 2, waist: 1.5 },
     frontBackDistribution: { frontShare: 52, backShare: 48 },
     liningConfig: { required: true, type: "Cotton voile", fullLength: true, notes: "Pre-wash" },
+    ...overrides,
   };
 }
 
@@ -135,7 +136,7 @@ describe("smart cutting store persistence", () => {
   });
 
   it("returns default settings and empty pieces when nothing is saved", async () => {
-    const result = await loadSmartCutting("m1");
+    const result = await loadSmartCutting("m1", 1);
     expect(result.error).toBeNull();
     expect(result.pieces).toEqual([]);
     expect(result.settings).toEqual(defaultCuttingSettings("m1"));
@@ -146,10 +147,10 @@ describe("smart cutting store persistence", () => {
     const p2 = samplePiece("m1", "p-2", "back", 1);
     const settings = sampleSettings("m1");
 
-    const saved = await saveSmartCutting("m1", [p1, p2], settings);
+    const saved = await saveSmartCutting("m1", 1, [p1, p2], settings);
     expect(saved).toEqual({ ok: true });
 
-    const loaded = await loadSmartCutting("m1");
+    const loaded = await loadSmartCutting("m1", 1);
     expect(loaded.error).toBeNull();
     expect(loaded.pieces.map((p) => p.code)).toEqual(["FRONT", "BACK"]);
     expect(loaded.settings.fabricType).toBe("Cotton");
@@ -168,10 +169,10 @@ describe("smart cutting store persistence", () => {
     const p2 = samplePiece("m1", "p-2", "BACK", 1);
     const settings = sampleSettings("m1");
 
-    await saveSmartCutting("m1", [p1, p2], settings);
-    await saveSmartCutting("m1", [{ ...p2, nameEn: "Back Updated" }], settings);
+    await saveSmartCutting("m1", 1, [p1, p2], settings);
+    await saveSmartCutting("m1", 1, [{ ...p2, nameEn: "Back Updated" }], settings);
 
-    const loaded = await loadSmartCutting("m1");
+    const loaded = await loadSmartCutting("m1", 1);
     expect(loaded.error).toBeNull();
     expect(loaded.pieces.map((p) => p.id)).toEqual(["p-2"]);
     expect(loaded.pieces[0]?.nameEn).toBe("Back Updated");
@@ -180,16 +181,16 @@ describe("smart cutting store persistence", () => {
   it("returns an explicit error and keeps existing pieces when piece upsert fails", async () => {
     const p1 = samplePiece("m1", "p-1", "FRONT", 0);
     const settings = sampleSettings("m1");
-    await saveSmartCutting("m1", [p1], settings);
+    await saveSmartCutting("m1", 1, [p1], settings);
 
     failTable = "garment_pattern_pieces";
     forceError = "piece upsert failed";
-    const failed = await saveSmartCutting("m1", [p1], settings);
+    const failed = await saveSmartCutting("m1", 1, [p1], settings);
     expect(failed).toEqual({ ok: false, error: "piece upsert failed" });
 
     failTable = null;
     forceError = null;
-    const loaded = await loadSmartCutting("m1");
+    const loaded = await loadSmartCutting("m1", 1);
     expect(loaded.pieces.map((p) => p.id)).toEqual(["p-1"]);
   });
 
@@ -198,8 +199,49 @@ describe("smart cutting store persistence", () => {
     failTable = "garment_cutting_settings";
     forceError = "settings denied";
 
-    const failed = await saveSmartCutting("m1", [p1], sampleSettings("m1"));
+    const failed = await saveSmartCutting("m1", 1, [p1], sampleSettings("m1"));
     expect(failed).toEqual({ ok: false, error: "settings denied" });
     expect(tables["garment_pattern_pieces"]).toHaveLength(0);
+  });
+
+  it("isolates pattern pieces and cutting settings per model version", async () => {
+    const v1Front = samplePiece("m1", "v1-p1", "FRONT", 0);
+    const v1Back = samplePiece("m1", "v1-p2", "BACK", 1);
+    const v1Settings = sampleSettings("m1", { fabricType: "Cotton", easeConfig: { bust: 2 } });
+
+    const v2Front = samplePiece("m1", "v2-p1", "FRONT", 0);
+    const v2Sleeve = samplePiece("m1", "v2-p2", "SLEEVE", 1);
+    const v2Settings = sampleSettings("m1", {
+      fitType: "relaxed",
+      fabricType: "Linen",
+      easeConfig: { bust: 3.5 },
+    });
+
+    await saveSmartCutting("m1", 1, [v1Front, v1Back], v1Settings);
+    await saveSmartCutting("m1", 2, [v2Front, v2Sleeve], v2Settings);
+
+    // Update v2 only (remove v2-p1, keep v2-p2 with changed label)
+    await saveSmartCutting(
+      "m1",
+      2,
+      [{ ...v2Sleeve, nameEn: "Sleeve V2 Updated" }],
+      sampleSettings("m1", { fitType: "loose", fabricType: "Silk" }),
+    );
+
+    const v1 = await loadSmartCutting("m1", 1);
+    const v2 = await loadSmartCutting("m1", 2);
+
+    expect(v1.error).toBeNull();
+    expect(v1.pieces.map((p) => p.id)).toEqual(["v1-p1", "v1-p2"]);
+    expect(v1.pieces.map((p) => p.code)).toEqual(["FRONT", "BACK"]);
+    expect(v1.settings.fabricType).toBe("Cotton");
+    expect(v1.settings.fitType).toBe("regular");
+    expect(v1.settings.easeConfig).toEqual({ bust: 2 });
+
+    expect(v2.error).toBeNull();
+    expect(v2.pieces.map((p) => p.id)).toEqual(["v2-p2"]);
+    expect(v2.pieces[0]?.nameEn).toBe("Sleeve V2 Updated");
+    expect(v2.settings.fabricType).toBe("Silk");
+    expect(v2.settings.fitType).toBe("loose");
   });
 });
