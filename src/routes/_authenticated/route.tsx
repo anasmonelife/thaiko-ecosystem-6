@@ -19,6 +19,7 @@ import { resetGarmentModels } from "@/lib/garment-store";
 import { meQuery } from "@/lib/queries";
 import {
   canManageCustomers,
+  canManageProducts,
   canRecordMeasurements,
   isAdminRole,
   primaryRole,
