@@ -96,6 +96,14 @@ function MeasurementsPage() {
   });
 
   const allRows = measurementsQuery.data ?? [];
+  const measurementModels = modelsQuery.data ?? [];
+  const modelFilterOptions = useMemo(
+    () =>
+      measurementModels.filter(
+        (model) => model.isPublished || allRows.some((row) => row.model_id === model.id),
+      ),
+    [allRows, measurementModels],
+  );
   const counts = useMemo(() => countMeasurementsByStatus(allRows), [allRows]);
   const filteredRows = useMemo(
     () => filterMeasurements(allRows, { tab, search, modelId }),
@@ -239,9 +247,9 @@ function MeasurementsPage() {
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <option value="">എല്ലാ മോഡലുകളും (All Models)</option>
-              {(modelsQuery.data ?? []).map((model) => (
+              {modelFilterOptions.map((model) => (
                 <option key={model.id} value={model.id}>
-                  {model.name} ({model.code})
+                  {model.name} ({model.code}) · v{model.published_version}
                 </option>
               ))}
             </select>

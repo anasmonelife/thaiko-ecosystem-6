@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { MeasurementUnit } from "@/lib/garment-models";
 import { saveMeasurement } from "@/lib/measurements/store";
 import {
+  resolveMeasurementPoints,
   validateMeasurementValues,
   type MeasurementCustomerOption,
   type MeasurementModelOption,
@@ -49,7 +50,7 @@ export function MeasurementEntryDialog({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState<"draft" | "submitted" | null>(null);
 
-  const readOnly = editing?.status === "approved";
+  const readOnly = Boolean(editing && editing.status !== "draft");
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +83,14 @@ export function MeasurementEntryDialog({
     [models, modelId],
   );
 
-  const points = selectedModel?.measurements ?? [];
+  const availableModels = useMemo(
+    () => (editing ? models : models.filter((model) => model.isPublished)),
+    [editing, models],
+  );
+  const measurementVersion = editing?.model_version ?? selectedModel?.published_version ?? 0;
+  const points = selectedModel
+    ? resolveMeasurementPoints(selectedModel, measurementVersion)
+    : [];
 
   function handleModelChange(nextId: string) {
     setModelId(nextId);
@@ -142,16 +150,23 @@ export function MeasurementEntryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
-            {readOnly
-              ? "അളവ് വിവരങ്ങൾ (View Measurement)"
-              : editing
-                ? "അളവ് തിരുത്തുക (Edit Measurement)"
-                : "പുതിയ അളവ് ചേർക്കുക (New Measurement Entry)"}
+          <DialogTitle className="flex flex-wrap items-center gap-2">
+            <span>
+              {readOnly
+                ? "അളവ് വിവരങ്ങൾ (View Measurement)"
+                : editing
+                  ? "അളവ് തിരുത്തുക (Edit Measurement)"
+                  : "പുതിയ അളവ് ചേർക്കുക (New Measurement Entry)"}
+            </span>
+            {editing ? (
+              <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                v{editing.model_version}
+              </span>
+            ) : null}
           </DialogTitle>
           <DialogDescription>
             {readOnly
-              ? "അംഗീകരിച്ച അളവുകൾ മാറ്റാനാകില്ല (Approved measurements are read-only)."
+              ? "സമർപ്പിച്ച അളവുകൾ മാറ്റാനാകില്ല (Submitted and approved measurements are read-only)."
               : "ഉപഭോക്താവും മോഡലും തിരഞ്ഞെടുത്ത് അളവുകൾ രേഖപ്പെടുത്തുക (Select customer and model, then enter values)."}
           </DialogDescription>
         </DialogHeader>
@@ -186,12 +201,18 @@ export function MeasurementEntryDialog({
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
               >
                 <option value="">തിരഞ്ഞെടുക്കുക (Select model)</option>
-                {models.map((model) => (
+                {availableModels.map((model) => (
                   <option key={model.id} value={model.id}>
-                    {model.name} ({model.code})
+                    {model.name} ({model.code}) · v{model.published_version}
                   </option>
                 ))}
               </select>
+              {editing && selectedModel ? (
+                <p className="text-xs text-muted-foreground">
+                  ഈ റെക്കോർഡ് മോഡൽ പതിപ്പ് v{editing.model_version}-നോട് ബന്ധിപ്പിച്ചിരിക്കുന്നു
+                  (This record is bound to model version v{editing.model_version}).
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -228,7 +249,7 @@ export function MeasurementEntryDialog({
                   {points.map((point) => (
                     <div key={point.id} className="space-y-1">
                       <Label htmlFor={`mp-${point.id}`}>
-                        {point.nameMl || point.name} ({point.name})
+                        {point.nameMl ? `${point.nameMl} (${point.name})` : point.name}
                         {point.required ? <span className="ml-1 text-destructive">*</span> : null}
                       </Label>
                       <div className="relative">
@@ -250,10 +271,11 @@ export function MeasurementEntryDialog({
                           {unit}
                         </span>
                       </div>
-                      {point.instructionMl || point.instructionEn ? (
-                        <p className="text-xs text-muted-foreground">
-                          {point.instructionMl || point.instructionEn}
-                        </p>
+                      {point.instructionMl ? (
+                        <p className="text-xs text-muted-foreground">{point.instructionMl}</p>
+                      ) : null}
+                      {point.instructionEn ? (
+                        <p className="text-xs text-muted-foreground">{point.instructionEn}</p>
                       ) : null}
                     </div>
                   ))}

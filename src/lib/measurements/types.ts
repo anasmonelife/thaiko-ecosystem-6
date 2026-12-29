@@ -33,6 +33,13 @@ export interface MeasurementModelOption {
   name: string;
   code: string;
   published_version: number;
+  isPublished: boolean;
+  measurements: MeasurementPoint[];
+  measurementSnapshots: MeasurementModelVersionSnapshot[];
+}
+
+export interface MeasurementModelVersionSnapshot {
+  version: number;
   measurements: MeasurementPoint[];
 }
 
@@ -65,6 +72,14 @@ export interface MeasurementInput {
   values: Record<string, number>;
   notes: string | null;
   status: "draft" | "submitted";
+}
+
+export function resolveMeasurementPoints(
+  model: Pick<MeasurementModelOption, "measurements" | "measurementSnapshots">,
+  version: number,
+): MeasurementPoint[] {
+  const snapshot = model.measurementSnapshots.find((item) => item.version === version);
+  return snapshot?.measurements ?? model.measurements;
 }
 
 export const MEASUREMENT_STATUS_LABELS: Record<MeasurementStatus, { ml: string; en: string }> = {

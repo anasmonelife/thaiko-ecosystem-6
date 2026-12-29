@@ -2,8 +2,33 @@ import { describe, expect, it } from "vitest";
 import {
   countMeasurementsByStatus,
   filterMeasurements,
+  resolveMeasurementPoints,
+  validateMeasurementValues,
+  type MeasurementModelOption,
   type MeasurementSummaryRow,
 } from "./types";
+import type { MeasurementPoint } from "@/lib/garment-models";
+
+const REQUIRED_POINT: MeasurementPoint = {
+  id: "bust",
+  name: "Bust",
+  nameMl: "മാറ്",
+  bodyArea: "Upper body",
+  unit: "inch",
+  required: true,
+  instructionEn: "Measure around the fullest part.",
+  instructionMl: "വീതിയുള്ള ഭാഗത്ത് ചുറ്റളവ് അളക്കുക.",
+  referenceImage: "",
+  videoUrl: "",
+};
+
+const OPTIONAL_POINT: MeasurementPoint = {
+  ...REQUIRED_POINT,
+  id: "sleeve",
+  name: "Sleeve",
+  nameMl: "കൈ",
+  required: false,
+};
 
 const SAMPLE_ROWS: MeasurementSummaryRow[] = [
   {
@@ -69,6 +94,63 @@ const SAMPLE_ROWS: MeasurementSummaryRow[] = [
 ];
 
 describe("measurements helpers", () => {
+  it("allows a draft to omit required measurement points", () => {
+    expect(validateMeasurementValues([REQUIRED_POINT], {}, "draft")).toEqual({
+      values: {},
+      error: null,
+    });
+  });
+
+  it("requires missing required points when submitting", () => {
+    const result = validateMeasurementValues([REQUIRED_POINT], {}, "submitted");
+    expect(result.error).toContain("Required before submitting");
+    expect(result.error).toContain("മാറ്");
+  });
+
+  it("allows an optional point to remain blank on submit", () => {
+    expect(validateMeasurementValues([OPTIONAL_POINT], {}, "submitted")).toEqual({
+      values: {},
+      error: null,
+    });
+  });
+
+  it.each(["0", "-1", "not-a-number"])("rejects invalid measurement value %s", (value) => {
+    const result = validateMeasurementValues([OPTIONAL_POINT], { sleeve: value }, "draft");
+    expect(result.error).toContain("greater than 0");
+  });
+
+  it("uses the exact matching published model version snapshot", () => {
+    const model: MeasurementModelOption = {
+      id: "model-1",
+      name: "Kurti",
+      code: "KUR-001",
+      published_version: 2,
+      isPublished: true,
+      measurements: [OPTIONAL_POINT],
+      measurementSnapshots: [
+        { version: 1, measurements: [REQUIRED_POINT] },
+        { version: 2, measurements: [OPTIONAL_POINT] },
+      ],
+    };
+
+    expect(resolveMeasurementPoints(model, 1)).toEqual([REQUIRED_POINT]);
+    expect(resolveMeasurementPoints(model, 2)).toEqual([OPTIONAL_POINT]);
+  });
+
+  it("falls back to current points when a model version snapshot is unavailable", () => {
+    const model: MeasurementModelOption = {
+      id: "model-1",
+      name: "Kurti",
+      code: "KUR-001",
+      published_version: 2,
+      isPublished: true,
+      measurements: [OPTIONAL_POINT],
+      measurementSnapshots: [],
+    };
+
+    expect(resolveMeasurementPoints(model, 1)).toEqual([OPTIONAL_POINT]);
+  });
+
   it("counts measurements by status", () => {
     expect(countMeasurementsByStatus(SAMPLE_ROWS)).toEqual({
       draft: 1,
