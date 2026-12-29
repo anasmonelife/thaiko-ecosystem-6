@@ -29,6 +29,60 @@ function makePiece(overrides: Partial<CalculatedPiece>): CalculatedPiece {
 }
 
 describe("calculateMaterialLayout", () => {
+  it("renders top and left fabric rulers, calibration square, and respects toggles", () => {
+    const pieces = [makePiece({ pieceId: "f", code: "FRONT", cutWidth: 12, cutLength: 40 })];
+    const result = calculateMaterialLayout({
+      pieces,
+      materialWidth: 44,
+      materialLength: 60,
+      unit: "inch",
+    });
+    const sheet = result.sheets[0];
+    expect(sheet).toBeDefined();
+    if (!sheet) return;
+
+    const withRulers = generateLayoutSvg(sheet, { showRulers: true, showCalibrationSquare: true });
+    expect(withRulers).toContain('data-layer="fabric-rulers"');
+    expect(withRulers).toContain('data-layer="ruler-top"');
+    expect(withRulers).toContain('data-layer="ruler-left"');
+    expect(withRulers).toContain('data-layer="calibration-square"');
+    expect(withRulers).toContain('data-size="1" data-unit="inch"');
+    expect(withRulers).toContain("1 inch × 1 inch");
+    expect(withRulers).toContain("100% Actual Size");
+
+    const hidden = generateLayoutSvg(sheet, { showRulers: false, showCalibrationSquare: false });
+    expect(hidden).not.toContain('data-layer="fabric-rulers"');
+    expect(hidden).not.toContain('data-layer="calibration-square"');
+  });
+
+  it("uses 5 cm calibration square and physical dimensions for actual-size export", () => {
+    const pieces = [
+      makePiece({
+        pieceId: "f",
+        code: "FRONT",
+        unit: "cm",
+        cutWidth: 30,
+        cutLength: 100,
+      }),
+    ];
+    const result = calculateMaterialLayout({
+      pieces,
+      materialWidth: 112,
+      materialLength: 150,
+      unit: "cm",
+    });
+    const sheet = result.sheets[0];
+    expect(sheet).toBeDefined();
+    if (!sheet) return;
+
+    const svg = generateLayoutSvg(sheet, { actualSize: true });
+    expect(svg).toContain('data-actual-size="true"');
+    expect(svg).toContain('data-size="5" data-unit="cm"');
+    expect(svg).toContain("5 cm × 5 cm");
+    expect(svg).toMatch(/width="[0-9.]+cm"\s+height="[0-9.]+cm"/);
+  });
+
+  
   it("packs all churidar pieces on one sheet with no overlap", () => {
     const pieces = [
       makePiece({ pieceId: "f", code: "FRONT", cutWidth: 11, cutLength: 41.5, foldRequirement: "center_fold" }),
