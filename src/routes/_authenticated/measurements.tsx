@@ -125,9 +125,11 @@ function MeasurementsPage() {
             <h1 className="text-lg font-semibold">
               അനുമതിയില്ല (Access Denied)
             </h1>
-                   <p className="mt-1 text-sm text-muted-foreground">
-         പുതിയ അളവ് ചേർക്കാൻ മുകളിലെ ബട്ടൺ അമർത്തുക (Click the button above to record a new measurement).
-       </p>
+                           <p className="mt-1 text-sm text-muted-foreground">
+            ഈ പേജ് അഡ്മിൻ, സൂപ്പർ അഡ്മിൻ, മെഷർമെന്റ് എക്സ്പെർട്ട് എന്നിവർക്കാണ്. (This page is
+            available to Admin, Super Admin, and Measurement Expert roles.)
+          </p>
+
 
           </div>
         </div>
@@ -261,10 +263,10 @@ function MeasurementsPage() {
         ) : filteredRows.length === 0 ? (
           <div className="p-8 text-center">
             <p className="font-medium">അളവുകളൊന്നും കണ്ടെത്തിയില്ല (No measurements found)</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              പുതിയ അളവ് എൻട്രി ഫോം Step 3-ൽ ലഭ്യമാകും (The measurement entry form will arrive in
-              Step 3).
-            </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+            പുതിയ അളവ് ചേർക്കാൻ മുകളിലെ ബട്ടൺ അമർത്തുക (Click the button above to record a new measurement).
+          </p>
+
           </div>
         ) : (
           <div className="overflow-x-auto">
