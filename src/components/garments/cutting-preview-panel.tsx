@@ -71,23 +71,23 @@ function formatDimension(value: number | null, unit: AllowanceUnit): string {
   return value === null ? "—" : `${formatCalculatedValue(value)} ${unit}`;
 }
 
-function downloadPieceSvg(
-  piece: CalculatedPiece,
+function downloadLayoutSvg(
+  sheet: FabricLayoutSheet,
   showGrid: boolean,
   includeDimensions: boolean,
-  diagramConfig: PatternDiagramConfig,
+  diagramConfigs: Record<string, PatternDiagramConfig>,
 ) {
-  const svg = generatePieceSvg(piece, { showGrid, includeDimensions, diagramConfig });
+  const svg = generateLayoutSvg(sheet, { showGrid, includeDimensions, diagramConfigs });
   const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   const link = document.createElement("a");
-  const safeCode = piece.code.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "pattern-piece";
   link.href = blobUrl;
-  link.download = `${safeCode.toLowerCase()}-pattern.svg`;
+  link.download = `material-layout-${sheet.group}-${sheet.fabricMode}.svg`;
   document.body.append(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(blobUrl);
 }
+
 
 export function CuttingPreviewPanel({
   measurements,
