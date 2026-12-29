@@ -306,9 +306,15 @@ function MeasurementsPage() {
                         {formatDate(row.measured_at)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button type="button" variant="outline" size="sm" disabled>
-                          Step 3-ൽ ലഭ്യം (Step 3)
-                        </Button>
+                                          <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     onClick={() => openRowEntry(row)}
+                   >
+                     {row.status === "draft" ? "തിരുത്തുക (Edit)" : "കാണുക (View)"}
+                   </Button>
+
                       </td>
                     </tr>
                   );
