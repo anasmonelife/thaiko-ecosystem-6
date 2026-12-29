@@ -95,11 +95,13 @@ const cuttingReadOnly = !canApprove && model.status === "published";
   useEffect(() => {
     if (isNew) return;
     let active = true;
-    const version = initial.publishedVersion ?? 0;
-    void Promise.all([
-      loadSmartCutting(initial.id),
-      loadDraftingRules(initial.id, version),
-    ]).then(([cutRes, rulesRes]) => {
+   // Around line 100 (inside useEffect)
+const version = initial.publishedVersion ?? 0;
+void Promise.all([
+  loadSmartCutting(initial.id, version),
+  loadDraftingRules(initial.id, version),
+])
+.then(([cutRes, rulesRes]) => {
       if (!active) return;
       if (!cutRes.error) {
         setPatternPieces(cutRes.pieces);
@@ -174,8 +176,12 @@ const cuttingReadOnly = !canApprove && model.status === "published";
       return;
     }
     if (!cuttingReadOnly) {
-      const cutRes = await saveSmartCutting(next.id, patternPieces, cuttingSettings);
-      if (!cutRes.ok) {
+     // Around line 177 (inside persist)
+const version = next.publishedVersion ?? 0;
+const cutRes = await saveSmartCutting(next.id, version, patternPieces, cuttingSettings);
+if (!cutRes.ok) { ... }
+const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
+
         setSaving(false);
         toast.error(
           bi(
