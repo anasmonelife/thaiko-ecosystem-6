@@ -56,6 +56,28 @@ function makePiece(
 }
 
 describe("shaped SVG pattern generator", () => {
+  it("supports showPointScales, showCalibrationSquare, and actualSize export", () => {
+    const piece = makePiece("front_body", "FRONT", "Front Body", "മുൻഭാഗം");
+
+    const full = generatePieceSvg(piece, {
+      showPointScales: true,
+      showCalibrationSquare: true,
+      actualSize: true,
+    });
+    expect(full).toContain('data-layer="calibration-square"');
+    expect(full).toContain("1 inch × 1 inch");
+    expect(full).toContain("100% Actual Size");
+    expect(full).toMatch(/width="[0-9.]+in"\s+height="[0-9.]+in"/);
+
+    const minimal = generatePieceSvg(piece, {
+      showPointScales: false,
+      showCalibrationSquare: false,
+    });
+    expect(minimal).not.toContain('data-layer="calibration-square"');
+    expect(minimal).not.toContain("Point measurements");
+  });
+
+  
   it("produces distinct path geometry for bodice, sleeve, bottom, and rectangle", () => {
     const bodice = generatePieceSvg(makePiece("front_body", "FRONT", "Front Body", "മുൻഭാഗം"));
     const sleeve = generatePieceSvg(makePiece("sleeve_left", "SLEEVE", "Sleeve", "കൈ"));
