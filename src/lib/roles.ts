@@ -56,3 +56,7 @@ export function canManageCustomers(roles: readonly AppRole[]): boolean {
 export function canRecordMeasurements(roles: readonly AppRole[]): boolean {
   return isAdminRole(roles) || roles.includes("measurement_expert");
 }
+/** Only Super Admin and Admin can manage Thaiko store products. */
+export function canManageProducts(roles: readonly AppRole[]): boolean {
+  return isAdminRole(roles);
+}
