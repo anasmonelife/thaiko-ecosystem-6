@@ -48,6 +48,7 @@ const NAV: {
     | "/measurements"
     | "/categories"
     | "/staff"
+  | "/products"
     | "/locations";
   icon: typeof LayoutDashboard;
   ml: string;
