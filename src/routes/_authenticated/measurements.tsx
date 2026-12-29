@@ -125,10 +125,10 @@ function MeasurementsPage() {
             <h1 className="text-lg font-semibold">
               അനുമതിയില്ല (Access Denied)
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              ഈ പേജ് അഡ്മിൻ, സൂപ്പർ അഡ്മിൻ, മെഷർമെന്റ് എക്സ്പെർട്ട് എന്നിവർക്കാണ്. (This page is
-              available to Admin, Super Admin, and Measurement Expert roles.)
-            </p>
+                   <p className="mt-1 text-sm text-muted-foreground">
+         പുതിയ അളവ് ചേർക്കാൻ മുകളിലെ ബട്ടൺ അമർത്തുക (Click the button above to record a new measurement).
+       </p>
+
           </div>
         </div>
          
