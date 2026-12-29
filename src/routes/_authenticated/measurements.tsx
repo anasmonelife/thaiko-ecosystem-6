@@ -68,11 +68,14 @@ function statusBadgeClass(status: MeasurementStatus): string {
 
 function MeasurementsPage() {
   const { me } = Route.useRouteContext();
+  const queryClient = useQueryClient();
   const allowed = canRecordMeasurements(me.roles);
 
   const [tab, setTab] = useState<MeasurementTab>("draft");
   const [search, setSearch] = useState("");
   const [modelId, setModelId] = useState("");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<MeasurementSummaryRow | null>(null);
 
   const measurementsQuery = useQuery({
     queryKey: ["customer_measurements"],
@@ -86,6 +89,12 @@ function MeasurementsPage() {
     enabled: allowed,
   });
 
+  const customersQuery = useQuery({
+    queryKey: ["measurement_customers"],
+    queryFn: listMeasurementCustomers,
+    enabled: allowed,
+  });
+
   const allRows = measurementsQuery.data ?? [];
   const counts = useMemo(() => countMeasurementsByStatus(allRows), [allRows]);
   const filteredRows = useMemo(
@@ -93,8 +102,18 @@ function MeasurementsPage() {
     [allRows, tab, search, modelId],
   );
 
-  function showStep3Notice() {
-    toast.info("പുതിയ അളവ് ഫോം Step 3-ൽ വരും (Measurement entry form will be added in Step 3).");
+  function openNewEntry() {
+    setEditing(null);
+    setDialogOpen(true);
+  }
+
+  function openRowEntry(row: MeasurementSummaryRow) {
+    setEditing(row);
+    setDialogOpen(true);
+  }
+
+  function handleSaved() {
+    void queryClient.invalidateQueries({ queryKey: ["customer_measurements"] });
   }
 
   if (!allowed) {
