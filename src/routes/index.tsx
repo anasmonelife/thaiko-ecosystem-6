@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, MapPin, Ruler, Scissors, Users } from "lucide-react";
+
+import { ArrowRight, MapPin, Ruler, Scissors, UserRound, Users } from "lucide-react";
+
 
 import { Brand } from "@/components/brand";
 
