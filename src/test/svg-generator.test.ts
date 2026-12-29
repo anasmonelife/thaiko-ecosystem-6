@@ -7,7 +7,7 @@ import {
   defaultCuttingSettings,
   type PieceType,
 } from "@/lib/cutting/types";
-
+ 
 function makePiece(
   pieceType: PieceType,
   code: string,
