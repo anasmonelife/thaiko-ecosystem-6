@@ -131,6 +131,16 @@ function MeasurementsPage() {
             </p>
           </div>
         </div>
+            <MeasurementEntryDialog
+      open={dialogOpen}
+      onOpenChange={setDialogOpen}
+      userId={me.id}
+      customers={customersQuery.data ?? []}
+      models={modelsQuery.data ?? []}
+      editing={editing}
+      onSaved={handleSaved}
+    />
+
       </div>
     );
   }
