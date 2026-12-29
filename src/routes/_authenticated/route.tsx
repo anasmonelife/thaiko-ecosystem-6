@@ -37,6 +37,7 @@ const NAV: {
   { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", visibleTo: () => true },
 
     { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canViewGarmentModels },
+{ to: "/customers", icon: UserRound, ml: "ഉപഭോക്താക്കൾ", en: "Customers", visibleTo: canManageCustomers },
 
   { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
