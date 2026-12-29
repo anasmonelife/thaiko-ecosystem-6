@@ -75,9 +75,17 @@ function downloadLayoutSvg(
   sheet: FabricLayoutSheet,
   showGrid: boolean,
   includeDimensions: boolean,
+  showRulers: boolean,
   diagramConfigs: Record<string, PatternDiagramConfig>,
 ) {
-  const svg = generateLayoutSvg(sheet, { showGrid, includeDimensions, diagramConfigs });
+  const svg = generateLayoutSvg(sheet, {
+    showGrid,
+    includeDimensions,
+    showRulers,
+    showCalibrationSquare: true,
+    actualSize: true,
+    diagramConfigs,
+  });
   const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = blobUrl;
@@ -87,6 +95,32 @@ function downloadLayoutSvg(
   link.remove();
   URL.revokeObjectURL(blobUrl);
 }
+
+function downloadPieceSvg(
+  piece: CalculatedPiece,
+  showGrid: boolean,
+  includeDimensions: boolean,
+  showPointScales: boolean,
+  diagramConfig: PatternDiagramConfig,
+) {
+  const svg = generatePieceSvg(piece, {
+    showGrid,
+    includeDimensions,
+    showPointScales,
+    showCalibrationSquare: true,
+    actualSize: true,
+    diagramConfig,
+  });
+  const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = `${piece.code.toLowerCase()}-pattern.svg`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
 
 function downloadPieceSvg(
   piece: CalculatedPiece,
