@@ -1,19 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-// Add import
-import { resetGarmentModels } from "@/lib/garment-store";
-import { canManageCustomers, isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
-
-
 import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, UserRound, Users } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { canManageGarmentModels, canViewGarmentModels } from "@/lib/garment-models";
-
+import { resetGarmentModels } from "@/lib/garment-store";
 import { meQuery } from "@/lib/queries";
-import { isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
+import { canManageCustomers, isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
