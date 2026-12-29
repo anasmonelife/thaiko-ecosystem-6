@@ -151,7 +151,8 @@ function MeasurementsPage() {
           </p>
         </div>
 
-        <Button type="button" onClick={showStep3Notice}>
+       <Button type="button" onClick={openNewEntry}>
+
           <Plus className="mr-2 size-4" />
           പുതിയ അളവ് ചേർക്കുക (New Measurement Entry)
         </Button>
