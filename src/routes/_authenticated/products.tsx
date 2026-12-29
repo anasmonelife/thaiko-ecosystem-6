@@ -201,6 +201,33 @@ function ProductsPage() {
     }
   }
 
+  function handleAddImageUrl() {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(trimmed);
+    } catch {
+      toast.error(bi("സാധുവായ ചിത്ര ലിങ്ക് നൽകുക", "Enter a valid image URL"));
+      return;
+    }
+    if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+      toast.error(bi("http:// അല്ലെങ്കിൽ https:// ലിങ്ക് ഉപയോഗിക്കുക", "Use an http:// or https:// URL"));
+      return;
+    }
+    if (form.images.length >= 8) {
+      toast.error(bi("പരമാവധി 8 ചിത്രങ്ങൾ മാത്രം", "Maximum 8 images allowed"));
+      return;
+    }
+    if (form.images.includes(parsedUrl.href)) {
+      toast.error(bi("ഈ ചിത്രം ഇതിനകം ചേർത്തിട്ടുണ്ട്", "This image is already added"));
+      return;
+    }
+    setForm((prev) => ({ ...prev, images: [...prev.images, parsedUrl.href] }));
+    setImageUrlInput("");
+  }
+
+  
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = productFormSchema.safeParse({
