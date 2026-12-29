@@ -26,6 +26,7 @@ export type Database = {
           model_id: string
           model_version: number
           notes: string | null
+          revision_of: string | null
           status: string
           unit: string
           updated_at: string
@@ -43,6 +44,7 @@ export type Database = {
           model_id: string
           model_version?: number
           notes?: string | null
+          revision_of?: string | null
           status?: string
           unit?: string
           updated_at?: string
@@ -59,6 +61,7 @@ export type Database = {
           model_id?: string
           model_version?: number
           notes?: string | null
+          revision_of?: string | null
           status?: string
           unit?: string
           updated_at?: string
@@ -77,6 +80,13 @@ export type Database = {
             columns: ["model_id"]
             isOneToOne: false
             referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_measurements_revision_of_fkey"
+            columns: ["revision_of"]
+            isOneToOne: false
+            referencedRelation: "customer_measurements"
             referencedColumns: ["id"]
           },
         ]
