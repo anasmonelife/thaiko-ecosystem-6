@@ -175,7 +175,21 @@ void Promise.all([
       );
       return;
     }
-  src/components/garments/model-wizard.tsx
+     if (!cuttingReadOnly) {
+      const version = next.publishedVersion ?? 0;
+      const cutRes = await saveSmartCutting(next.id, version, patternPieces, cuttingSettings);
+      if (!cutRes.ok) {
+        setSaving(false);
+        toast.error(
+          bi(
+            "കട്ടിംഗ് ക്രമീകരണങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല",
+            "Could not save Smart Cutting settings",
+          ),
+        );
+        return;
+      }
+      const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
+
 
         setSaving(false);
         toast.error(
