@@ -3,7 +3,8 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/
 // Add import
 import { resetGarmentModels } from "@/lib/garment-store";
 
-import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, Users } from "lucide-react";
+
+import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, UserRound, Users } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
