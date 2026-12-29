@@ -668,9 +668,16 @@ export function CuttingPreviewPanel({
                       variant="outline"
                       className="shrink-0"
                       aria-label={bi("SVG ഡൗൺലോഡ് ചെയ്യുക", `Download SVG for ${calculatedPiece.code}`)}
-                      onClick={() =>
-                        downloadPieceSvg(calculatedPiece, showGrid, includeDimensions, diagramConfig)
+                                           onClick={() =>
+                        downloadPieceSvg(
+                          calculatedPiece,
+                          showGrid,
+                          includeDimensions,
+                          showPointScales,
+                          diagramConfig,
+                        )
                       }
+
                     >
                       <Download className="size-4" /> {bi("ഡൗൺലോഡ്", "Download SVG")}
                     </Button>
