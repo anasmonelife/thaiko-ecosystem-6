@@ -20,13 +20,34 @@ interface Point {
   y: number;
 }
 
+interface AllowanceLabel {
+  x: number;
+  y: number;
+  text: string;
+  rotate?: number;
+  anchor?: "start" | "middle" | "end";
+}
+
+interface CenterLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  label?: string;
+  labelX?: number;
+  labelY?: number;
+  labelAnchor?: "start" | "middle" | "end";
+}
+
 interface ShapeGeometry {
   silhouette: ResolvedSilhouette;
   stitchPath: string;
   cutPath: string;
   notches: Array<{ x1: number; y1: number; x2: number; y2: number }>;
-  centerLines: Array<{ x1: number; y1: number; x2: number; y2: number; label?: string }>;
-  allowanceLabels: Array<{ x: number; y: number; text: string; rotate?: number }>;
+  centerLines: CenterLine[];
+  allowanceLabels: AllowanceLabel[];
+  /** Optional vertical span for the left-edge fold line and bracket. */
+  foldSpan?: { top: number; bottom: number };
 }
 
 function escapeXml(raw: string): string {
@@ -83,7 +104,50 @@ export function resolveSilhouette(
 }
 
 function tickAt(p: Point, dx: number, dy: number, len = 6) {
-  return { x1: p.x, y1: p.y, x2: p.x + dx * len, y2: p.y + dy * len };
+  const mag = Math.hypot(dx, dy) || 1;
+  const nx = dx / mag;
+  const ny = dy / mag;
+  return { x1: p.x, y1: p.y, x2: p.x + nx * len, y2: p.y + ny * len };
+}
+
+function cubicAt(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
+  const u = 1 - t;
+  const u2 = u * u;
+  const t2 = t * t;
+  return {
+    x: u2 * u * p0.x + 3 * u2 * t * p1.x + 3 * u * t2 * p2.x + t2 * t * p3.x,
+    y: u2 * u * p0.y + 3 * u2 * t * p1.y + 3 * u * t2 * p2.y + t2 * t * p3.y,
+  };
+}
+
+function cubicTangent(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
+  const u = 1 - t;
+  return {
+    x:
+      3 * u * u * (p1.x - p0.x) +
+      6 * u * t * (p2.x - p1.x) +
+      3 * t * t * (p3.x - p2.x),
+    y:
+      3 * u * u * (p1.y - p0.y) +
+      6 * u * t * (p2.y - p1.y) +
+      3 * t * t * (p3.y - p2.y),
+  };
+}
+
+/** Outward perpendicular notch placed directly on a cubic Bézier curve. */
+function notchOnCubic(
+  p0: Point,
+  p1: Point,
+  p2: Point,
+  p3: Point,
+  t: number,
+  side: 1 | -1,
+  len = 6,
+) {
+  const p = cubicAt(p0, p1, p2, p3, t);
+  const tan = cubicTangent(p0, p1, p2, p3, t);
+  // Rotate tangent 90° to get normal; side flips inward/outward
+  return tickAt(p, tan.y * side, -tan.x * side, len);
 }
 
 function buildRectangleGeometry(
@@ -117,9 +181,10 @@ function buildRectangleGeometry(
         ],
     centerLines: [],
     allowanceLabels: [
-      { x: ox + ow / 2, y: oy + 10, text: seamText },
-      { x: ox + ow / 2, y: oy + oh - 4, text: hemText },
+      { x: ox + ow / 2, y: oy - 6, text: seamText },
+      { x: x + w / 2, y: y + h - 5, text: hemText },
     ],
+    foldSpan: { top: oy, bottom: oy + oh },
   };
 }
 
@@ -135,13 +200,14 @@ function buildBodiceGeometry(
   pieceType: PieceType,
   seamText: string,
   hemText: string,
+  isFolded: boolean,
 ): ShapeGeometry {
   const isBack = pieceType === "back_body";
   const neckW = w * 0.3;
   const neckDepth = h * (isBack ? 0.045 : 0.095);
-  const shoulderEndX = x + w * 0.72;
-  const shoulderSlopeY = y + h * 0.03;
+  const shoulderEnd: Point = { x: x + w * 0.74, y: y + h * 0.03 };
   const armholeY = y + h * 0.24;
+  const underarm: Point = { x: x + w, y: armholeY };
   const waistY = y + h * 0.48;
   const waistX = x + w * 0.9;
   const hipY = y + h * 0.72;
@@ -149,14 +215,24 @@ function buildBodiceGeometry(
   const hemY = y + h;
   const hemX = x + w * 0.98;
 
+  // Armhole cubic control points: drop cleanly from shoulder tip, then curve into underarm
+  const armC1: Point = {
+    x: shoulderEnd.x - w * (isBack ? 0.005 : 0.025),
+    y: shoulderEnd.y + (armholeY - shoulderEnd.y) * 0.6,
+  };
+  const armC2: Point = {
+    x: x + w * 0.79,
+    y: armholeY,
+  };
+
   const stitchPath = [
     `M ${fmt(x)} ${fmt(y + neckDepth)}`,
     // Neckline curve
     `Q ${fmt(x + neckW * 0.78)} ${fmt(y + neckDepth * 0.95)} ${fmt(x + neckW)} ${fmt(y)}`,
     // Shoulder slope
-    `L ${fmt(shoulderEndX)} ${fmt(shoulderSlopeY)}`,
+    `L ${fmt(shoulderEnd.x)} ${fmt(shoulderEnd.y)}`,
     // Armhole curve
-    `C ${fmt(shoulderEndX - w * 0.06)} ${fmt(armholeY * 0.75 + y * 0.25)} ${fmt(x + w * 0.74)} ${fmt(armholeY)} ${fmt(x + w)} ${fmt(armholeY)}`,
+    `C ${fmt(armC1.x)} ${fmt(armC1.y)} ${fmt(armC2.x)} ${fmt(armC2.y)} ${fmt(underarm.x)} ${fmt(underarm.y)}`,
     // Waist inward taper
     `Q ${fmt(x + w * 0.94)} ${fmt((armholeY + waistY) / 2)} ${fmt(waistX)} ${fmt(waistY)}`,
     // Hip curve
@@ -170,20 +246,31 @@ function buildBodiceGeometry(
 
   const ox = x - sideLeft;
   const oy = y - topSeam;
-  const cx = (px: number, pad: number) => px + pad;
-  const cy = (py: number, pad: number) => py + pad;
+  const foldTop = y + neckDepth - topSeam;
 
   const cutPath = [
-    `M ${fmt(ox)} ${fmt(cy(y + neckDepth, -topSeam))}`,
-    `Q ${fmt(cx(x + neckW * 0.78, sideRight * 0.35))} ${fmt(cy(y + neckDepth * 0.95, -topSeam))} ${fmt(cx(x + neckW, -sideRight * 0.1))} ${fmt(oy)}`,
-    `L ${fmt(cx(shoulderEndX, sideRight * 0.6))} ${fmt(cy(shoulderSlopeY, -topSeam))}`,
-    `C ${fmt(cx(shoulderEndX - w * 0.06, sideRight * 0.4))} ${fmt(cy(armholeY * 0.75 + y * 0.25, -topSeam * 0.3))} ${fmt(cx(x + w * 0.74, sideRight * 0.6))} ${fmt(cy(armholeY, -topSeam * 0.6))} ${fmt(cx(x + w, sideRight))} ${fmt(cy(armholeY, -topSeam * 0.6))}`,
-    `Q ${fmt(cx(x + w * 0.94, sideRight))} ${fmt((armholeY + waistY) / 2)} ${fmt(cx(waistX, sideRight))} ${fmt(waistY)}`,
-    `Q ${fmt(cx(x + w * 0.99, sideRight))} ${fmt((waistY + hipY) / 2)} ${fmt(cx(hipX, sideRight))} ${fmt(hipY)}`,
-    `L ${fmt(cx(hemX, sideRight))} ${fmt(hemY + bottomHem)}`,
+    `M ${fmt(ox)} ${fmt(foldTop)}`,
+    `Q ${fmt(x + neckW * 0.78 + sideRight * 0.25)} ${fmt(y + neckDepth * 0.95 - topSeam)} ${fmt(x + neckW)} ${fmt(oy)}`,
+    `L ${fmt(shoulderEnd.x + sideRight * 0.55)} ${fmt(shoulderEnd.y - topSeam)}`,
+    `C ${fmt(armC1.x + sideRight * 0.5)} ${fmt(armC1.y - topSeam * 0.35)} ${fmt(armC2.x + sideRight * 0.6)} ${fmt(armC2.y - topSeam * 0.75)} ${fmt(underarm.x + sideRight)} ${fmt(underarm.y - topSeam * 0.65)}`,
+    `Q ${fmt(x + w * 0.94 + sideRight)} ${fmt((armholeY + waistY) / 2)} ${fmt(waistX + sideRight)} ${fmt(waistY)}`,
+    `Q ${fmt(x + w * 0.99 + sideRight)} ${fmt((waistY + hipY) / 2)} ${fmt(hipX + sideRight)} ${fmt(hipY)}`,
+    `L ${fmt(hemX + sideRight)} ${fmt(hemY + bottomHem)}`,
     `L ${fmt(ox)} ${fmt(hemY + bottomHem)}`,
     "Z",
   ].join(" ");
+
+  const shoulderMidX = (x + neckW + shoulderEnd.x) / 2;
+  const shoulderMidY = (y + shoulderEnd.y) / 2;
+  const armholeNotch = notchOnCubic(
+    shoulderEnd,
+    armC1,
+    armC2,
+    underarm,
+    isBack ? 0.52 : 0.56,
+    1,
+    6,
+  );
 
   return {
     silhouette: "bodice",
@@ -191,18 +278,31 @@ function buildBodiceGeometry(
     cutPath,
     notches: [
       tickAt({ x: x + neckW, y }, 0, -1),
-      tickAt({ x: x + w * 0.84, y: y + (armholeY - y) * 0.62 }, 1, -0.4),
+      armholeNotch,
       tickAt({ x: waistX, y: waistY }, 1, 0),
       tickAt({ x: hipX, y: hipY }, 1, 0),
     ],
     centerLines: [
-      { x1: x, y1: y + neckDepth, x2: x, y2: hemY, label: isBack ? "CB" : "CF" },
+      {
+        x1: x,
+        y1: y + neckDepth,
+        x2: x,
+        y2: hemY,
+        label: isBack ? "CB" : "CF",
+        labelX: isFolded ? x + 8 : x - 8,
+        labelY: y + neckDepth + 14,
+        labelAnchor: isFolded ? "start" : "end",
+      },
     ],
     allowanceLabels: [
-      { x: cx(shoulderEndX, 0) - w * 0.16, y: oy + 10, text: seamText },
-      { x: x + w + sideRight - 4, y: waistY - 10, text: seamText, rotate: 90 },
-      { x: x + w * 0.5, y: hemY + bottomHem - 3, text: hemText },
+      // Place shoulder SA cleanly above the cut line
+      { x: shoulderMidX, y: shoulderMidY - topSeam - 6, text: seamText },
+      // Side SA clear of waist curve
+      { x: x + w + sideRight + 10, y: waistY, text: seamText, rotate: 90 },
+      // Hem label neatly inside hem line
+      { x: x + w * 0.5, y: hemY - 5, text: hemText },
     ],
+    foldSpan: { top: foldTop, bottom: hemY + bottomHem },
   };
 }
 
@@ -225,17 +325,20 @@ function buildSleeveGeometry(
   const wristRight = midX + wristHalf;
   const hemY = y + h;
 
+  const leftStart: Point = { x, y: y + capH };
+  const leftC1: Point = { x: x + w * 0.14, y: y + capH * 0.96 };
+  const leftC2: Point = { x: x + w * 0.24, y };
+  const crown: Point = { x: midX, y };
+  const rightC1: Point = { x: x + w * 0.76, y };
+  const rightC2: Point = { x: x + w * 0.86, y: y + capH * 0.96 };
+  const rightEnd: Point = { x: x + w, y: y + capH };
+
   const stitchPath = [
-    `M ${fmt(x)} ${fmt(y + capH)}`,
-    // Left sleeve cap S-curve
-    `C ${fmt(x + w * 0.14)} ${fmt(y + capH * 0.96)} ${fmt(x + w * 0.24)} ${fmt(y)} ${fmt(midX)} ${fmt(y)}`,
-    // Right sleeve cap S-curve
-    `C ${fmt(x + w * 0.76)} ${fmt(y)} ${fmt(x + w * 0.86)} ${fmt(y + capH * 0.96)} ${fmt(x + w)} ${fmt(y + capH)}`,
-    // Wrist taper right
+    `M ${fmt(leftStart.x)} ${fmt(leftStart.y)}`,
+    `C ${fmt(leftC1.x)} ${fmt(leftC1.y)} ${fmt(leftC2.x)} ${fmt(leftC2.y)} ${fmt(crown.x)} ${fmt(crown.y)}`,
+    `C ${fmt(rightC1.x)} ${fmt(rightC1.y)} ${fmt(rightC2.x)} ${fmt(rightC2.y)} ${fmt(rightEnd.x)} ${fmt(rightEnd.y)}`,
     `L ${fmt(wristRight)} ${fmt(hemY)}`,
-    // Wrist hem
     `L ${fmt(wristLeft)} ${fmt(hemY)}`,
-    // Wrist taper left back to underarm
     "Z",
   ].join(" ");
 
@@ -243,8 +346,8 @@ function buildSleeveGeometry(
   const oy = y - topSeam;
   const cutPath = [
     `M ${fmt(ox)} ${fmt(y + capH - topSeam * 0.5)}`,
-    `C ${fmt(x + w * 0.14 - sideLeft * 0.5)} ${fmt(y + capH * 0.96 - topSeam)} ${fmt(x + w * 0.24 - sideLeft * 0.3)} ${fmt(oy)} ${fmt(midX)} ${fmt(oy)}`,
-    `C ${fmt(x + w * 0.76 + sideRight * 0.3)} ${fmt(oy)} ${fmt(x + w * 0.86 + sideRight * 0.5)} ${fmt(y + capH * 0.96 - topSeam)} ${fmt(x + w + sideRight)} ${fmt(y + capH - topSeam * 0.5)}`,
+    `C ${fmt(leftC1.x - sideLeft * 0.5)} ${fmt(leftC1.y - topSeam)} ${fmt(leftC2.x - sideLeft * 0.3)} ${fmt(oy)} ${fmt(midX)} ${fmt(oy)}`,
+    `C ${fmt(rightC1.x + sideRight * 0.3)} ${fmt(oy)} ${fmt(rightC2.x + sideRight * 0.5)} ${fmt(rightC2.y - topSeam)} ${fmt(rightEnd.x + sideRight)} ${fmt(rightEnd.y - topSeam * 0.5)}`,
     `L ${fmt(wristRight + sideRight)} ${fmt(hemY + bottomHem)}`,
     `L ${fmt(wristLeft - sideLeft)} ${fmt(hemY + bottomHem)}`,
     "Z",
@@ -255,15 +358,27 @@ function buildSleeveGeometry(
     stitchPath,
     cutPath,
     notches: [
-      tickAt({ x: midX, y }, 0, -1, 7),
-      tickAt({ x: x + w * 0.24, y: y + capH * 0.45 }, -0.6, -0.8),
-      tickAt({ x: x + w * 0.76, y: y + capH * 0.45 }, 0.6, -0.8),
-      tickAt({ x: x + w * 0.76 + 4, y: y + capH * 0.5 }, 0.6, -0.8),
+      tickAt(crown, 0, -1, 7),
+      notchOnCubic(leftStart, leftC1, leftC2, crown, 0.52, -1, 6),
+      notchOnCubic(crown, rightC1, rightC2, rightEnd, 0.46, -1, 6),
+      notchOnCubic(crown, rightC1, rightC2, rightEnd, 0.54, -1, 6),
     ],
-    centerLines: [{ x1: midX, y1: y, x2: midX, y2: hemY, label: "CENTER" }],
+    centerLines: [
+      {
+        x1: midX,
+        y1: y,
+        x2: midX,
+        y2: hemY,
+        label: "CENTER",
+        labelX: midX,
+        labelY: y + capH * 0.72,
+        labelAnchor: "middle",
+      },
+    ],
     allowanceLabels: [
-      { x: midX, y: oy + 10, text: seamText },
-      { x: midX, y: hemY + bottomHem - 3, text: hemText },
+      // Place SA above the crown cut line, clear of the stitch crown & CENTER text
+      { x: midX, y: oy - 6, text: seamText },
+      { x: midX, y: hemY - 5, text: hemText },
     ],
   };
 }
@@ -281,6 +396,7 @@ function buildBottomGeometry(
   hemText: string,
 ): ShapeGeometry {
   const waistW = w * 0.74;
+  const riseStartY = y + h * 0.1;
   const crotchY = y + h * 0.29;
   const crotchTipX = x + w;
   const kneeY = y + h * 0.62;
@@ -290,13 +406,19 @@ function buildBottomGeometry(
   const ankleRight = ankleLeft + ankleW;
   const hipY = y + h * 0.2;
 
+  const waistEndX = x + waistW;
+  const crotchC1X = waistEndX;
+  const crotchC1Y = crotchY - h * 0.04;
+  const crotchC2X = waistEndX + (crotchTipX - waistEndX) * 0.35;
+  const crotchC2Y = crotchY;
+
   const stitchPath = [
     `M ${fmt(x)} ${fmt(y)}`,
     // Waistline
-    `L ${fmt(x + waistW)} ${fmt(y)}`,
-    // Crotch drop & curve
-    `L ${fmt(x + waistW)} ${fmt(hipY * 0.85 + y * 0.15)}`,
-    `Q ${fmt(x + waistW + (crotchTipX - (x + waistW)) * 0.25)} ${fmt(crotchY)} ${fmt(crotchTipX)} ${fmt(crotchY)}`,
+    `L ${fmt(waistEndX)} ${fmt(y)}`,
+    // Smooth hip-to-crotch J-curve
+    `L ${fmt(waistEndX)} ${fmt(riseStartY)}`,
+    `C ${fmt(crotchC1X)} ${fmt(crotchC1Y)} ${fmt(crotchC2X)} ${fmt(crotchC2Y)} ${fmt(crotchTipX)} ${fmt(crotchY)}`,
     // Inseam taper through knee to ankle
     `Q ${fmt(x + w * 0.78)} ${fmt((crotchY + kneeY) / 2)} ${fmt(ankleRight + w * 0.06)} ${fmt(kneeY)}`,
     `L ${fmt(ankleRight)} ${fmt(hemY)}`,
@@ -311,15 +433,21 @@ function buildBottomGeometry(
   const oy = y - topSeam;
   const cutPath = [
     `M ${fmt(ox)} ${fmt(oy)}`,
-    `L ${fmt(x + waistW + sideRight)} ${fmt(oy)}`,
-    `L ${fmt(x + waistW + sideRight)} ${fmt(hipY * 0.85 + y * 0.15)}`,
-    `Q ${fmt(x + waistW + (crotchTipX - (x + waistW)) * 0.25 + sideRight)} ${fmt(crotchY - topSeam * 0.6)} ${fmt(crotchTipX + sideRight)} ${fmt(crotchY)}`,
+    `L ${fmt(waistEndX + sideRight)} ${fmt(oy)}`,
+    `L ${fmt(waistEndX + sideRight)} ${fmt(riseStartY)}`,
+    `C ${fmt(crotchC1X + sideRight)} ${fmt(crotchC1Y - topSeam * 0.3)} ${fmt(crotchC2X + sideRight)} ${fmt(crotchC2Y - topSeam * 0.5)} ${fmt(crotchTipX + sideRight)} ${fmt(crotchY)}`,
     `Q ${fmt(x + w * 0.78 + sideRight)} ${fmt((crotchY + kneeY) / 2)} ${fmt(ankleRight + w * 0.06 + sideRight)} ${fmt(kneeY)}`,
     `L ${fmt(ankleRight + sideRight)} ${fmt(hemY + bottomHem)}`,
     `L ${fmt(ankleLeft - sideLeft)} ${fmt(hemY + bottomHem)}`,
     `L ${fmt(ox)} ${fmt(hipY)}`,
     "Z",
   ].join(" ");
+
+  const creaseTopX = x + waistW * 0.45;
+  const creaseBotX = ankleLeft + ankleW * 0.5;
+  const creaseLabelY = y + h * 0.16;
+  const creaseT = (creaseLabelY - y) / Math.max(hemY - y, 1);
+  const creaseLabelX = creaseTopX + (creaseBotX - creaseTopX) * creaseT + 6;
 
   return {
     silhouette: "bottom",
@@ -331,11 +459,21 @@ function buildBottomGeometry(
       tickAt({ x: ankleRight + w * 0.06, y: kneeY }, 1, 0),
     ],
     centerLines: [
-      { x1: x + waistW * 0.45, y1: y, x2: ankleLeft + ankleW * 0.5, y2: hemY, label: "CREASE" },
+      {
+        x1: creaseTopX,
+        y1: y,
+        x2: creaseBotX,
+        y2: hemY,
+        label: "CREASE",
+        labelX: creaseLabelX,
+        labelY: creaseLabelY,
+        labelAnchor: "start",
+      },
     ],
     allowanceLabels: [
-      { x: x + waistW * 0.5, y: oy + 10, text: seamText },
-      { x: ankleLeft + ankleW * 0.5, y: hemY + bottomHem - 3, text: hemText },
+      // Place SA above the waistband cut line, well clear of CREASE
+      { x: x + waistW * 0.5, y: oy - 6, text: seamText },
+      { x: creaseBotX, y: hemY - 5, text: hemText },
     ],
   };
 }
@@ -347,7 +485,8 @@ function buildGeometry(
   innerY: number,
   innerW: number,
   innerH: number,
-  padding: number,
+  outerX: number,
+  outerY: number,
   outerW: number,
   outerH: number,
   sideLeft: number,
@@ -357,6 +496,7 @@ function buildGeometry(
 ): ShapeGeometry {
   const seamText = `SA ${formatCalculatedValue(piece.seamAllowance)} ${piece.unit}`;
   const hemText = `Hem ${formatCalculatedValue(piece.hemAllowance)} ${piece.unit}`;
+  const isFolded = piece.foldRequirement !== "none";
 
   switch (silhouette) {
     case "bodice":
@@ -372,6 +512,7 @@ function buildGeometry(
         piece.pieceType,
         seamText,
         hemText,
+        isFolded,
       );
     case "sleeve":
       return buildSleeveGeometry(
@@ -406,13 +547,13 @@ function buildGeometry(
         innerY,
         innerW,
         innerH,
-        padding,
-        padding,
+        outerX,
+        outerY,
         outerW,
         outerH,
         seamText,
         hemText,
-        piece.foldRequirement !== "none",
+        isFolded,
       );
   }
 }
@@ -422,7 +563,7 @@ function buildGeometry(
  * Proportion-based shapes are guides only; a pattern expert must verify fit on sample fabric.
  */
 export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {}): string {
-  const padding = options.paddingPx ?? 52;
+  const padding = options.paddingPx ?? 56;
   const maxW = options.maxWidthPx ?? 420;
   const maxH = options.maxHeightPx ?? 480;
   const showGrid = options.showGrid ?? false;
@@ -450,13 +591,19 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   const topSeam = piece.seamAllowance * scale;
   const bottomHem = piece.hemAllowance * scale;
 
-  const innerX = padding + sideLeft;
-  const innerY = padding + topSeam;
+  // Ensure the canvas is wide enough for the footer and piece labels even on tall/narrow pieces
+  const minCanvasW = 320;
+  const canvasW = Math.max(Math.ceil(outerW + padding * 2), minCanvasW);
+  const canvasH = Math.ceil(outerH + padding * 2);
+
+  // Center the piece horizontally inside the canvas
+  const outerX = Math.round((canvasW - outerW) / 2);
+  const outerY = padding;
+
+  const innerX = outerX + sideLeft;
+  const innerY = outerY + topSeam;
   const innerW = Math.max(outerW - sideLeft - sideRight, 4);
   const innerH = Math.max(outerH - topSeam - bottomHem, 4);
-
-  const canvasW = Math.ceil(outerW + padding * 2);
-  const canvasH = Math.ceil(outerH + padding * 2);
 
   const cx = innerX + innerW / 2;
   const cy = innerY + innerH / 2;
@@ -471,7 +618,8 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
     innerY,
     innerW,
     innerH,
-    padding,
+    outerX,
+    outerY,
     outerW,
     outerH,
     sideLeft,
@@ -482,7 +630,7 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
 
   const grainAngle =
     piece.grainline === "cross" ? 90 : piece.grainline === "bias" ? 45 : 0;
-  const grainHalf = Math.max(Math.min(innerW, innerH) * 0.2, 16);
+  const grainHalf = Math.max(Math.min(innerW, innerH) * 0.16, 14);
 
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvasW} ${canvasH}" width="${canvasW}" height="${canvasH}" role="img" aria-label="${title}" data-silhouette="${silhouette}">`,
@@ -519,24 +667,30 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
         `<line x1="${fmt(line.x1)}" y1="${fmt(line.y1)}" x2="${fmt(line.x2)}" y2="${fmt(line.y2)}" />`,
       );
       if (line.label) {
+        const lx = line.labelX ?? (line.x1 + line.x2) / 2;
+        const ly = line.labelY ?? line.y1 + 14;
+        const anchor = line.labelAnchor ?? "middle";
         parts.push(
-          `<text x="${fmt((line.x1 + line.x2) / 2)}" y="${fmt(line.y1 + 14)}" font-family="sans-serif" font-size="8" fill="#475569" stroke="none" text-anchor="middle">${escapeXml(line.label)}</text>`,
+          `<text x="${fmt(lx)}" y="${fmt(ly)}" font-family="sans-serif" font-size="8" font-weight="600" fill="#475569" stroke="none" text-anchor="${anchor}">${escapeXml(line.label)}</text>`,
         );
       }
     }
     parts.push(`</g>`);
   }
 
-  // Fold line & fold bracket markers along left edge
+  // Fold line & fold bracket markers along the piece's actual fold edge
   if (foldText) {
-    const bracketTop = padding + 14;
-    const bracketBottom = padding + outerH - 14;
-    const bx = padding - 8;
+    const foldTop = geometry.foldSpan?.top ?? outerY;
+    const foldBottom = geometry.foldSpan?.bottom ?? outerY + outerH;
+    const bracketInset = Math.min(12, Math.max((foldBottom - foldTop) * 0.08, 4));
+    const bracketTop = foldTop + bracketInset;
+    const bracketBottom = foldBottom - bracketInset;
+    const bx = outerX - 8;
     parts.push(
       `<g data-layer="fold-brackets">`,
-      `<line x1="${fmt(padding)}" y1="${fmt(padding)}" x2="${fmt(padding)}" y2="${fmt(padding + outerH)}" stroke="#0284c7" stroke-width="2.5" />`,
-      `<polyline points="${fmt(padding)},${fmt(bracketTop)} ${fmt(bx)},${fmt(bracketTop + 6)} ${fmt(bx)},${fmt(bracketBottom - 6)} ${fmt(padding)},${fmt(bracketBottom)}" fill="none" stroke="#0284c7" stroke-width="1.2" />`,
-      `<text x="${fmt(padding - 16)}" y="${fmt(padding + outerH / 2)}" font-family="sans-serif" font-size="9.5" fill="#0369a1" text-anchor="middle" transform="rotate(-90 ${fmt(padding - 16)} ${fmt(padding + outerH / 2)})">${escapeXml(foldText)}</text>`,
+      `<line x1="${fmt(outerX)}" y1="${fmt(foldTop)}" x2="${fmt(outerX)}" y2="${fmt(foldBottom)}" stroke="#0284c7" stroke-width="2.5" />`,
+      `<polyline points="${fmt(outerX)},${fmt(bracketTop)} ${fmt(bx)},${fmt(bracketTop + 6)} ${fmt(bx)},${fmt(bracketBottom - 6)} ${fmt(outerX)},${fmt(bracketBottom)}" fill="none" stroke="#0284c7" stroke-width="1.2" />`,
+      `<text x="${fmt(outerX - 16)}" y="${fmt((foldTop + foldBottom) / 2)}" font-family="sans-serif" font-size="9.5" fill="#0369a1" text-anchor="middle" transform="rotate(-90 ${fmt(outerX - 16)} ${fmt((foldTop + foldBottom) / 2)})">${escapeXml(foldText)}</text>`,
       `</g>`,
     );
   }
@@ -552,44 +706,49 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
     parts.push(`</g>`);
   }
 
-  // Grainline arrow
+  // Grainline arrow positioned cleanly below the title block
+  const grainY = Math.min(cy + grainHalf + 26, innerY + innerH - grainHalf - 34);
   parts.push(
-    `<g data-layer="grainline" transform="translate(${fmt(cx)} ${fmt(cy + 22)}) rotate(${grainAngle})">`,
+    `<g data-layer="grainline" transform="translate(${fmt(cx)} ${fmt(grainY)}) rotate(${grainAngle})">`,
     `<line x1="0" y1="${fmt(-grainHalf)}" x2="0" y2="${fmt(grainHalf)}" stroke="#475569" stroke-width="1.2" />`,
     `<polygon points="0,${fmt(-grainHalf - 4)} -3.5,${fmt(-grainHalf + 3)} 3.5,${fmt(-grainHalf + 3)}" fill="#475569" />`,
     `<polygon points="0,${fmt(grainHalf + 4)} -3.5,${fmt(grainHalf - 3)} 3.5,${fmt(grainHalf - 3)}" fill="#475569" />`,
     `</g>`,
   );
 
-  // Center piece labels (auto-fit font size for narrow pieces)
-  const labelSize = innerW < 110 ? 10 : 12.5;
+  // Center piece labels (auto-fit font size for narrow pieces, centered on canvas)
+  const labelSize = innerW < 110 ? 9.5 : 12;
+  const labelCenterX = innerW < 110 ? canvasW / 2 : cx;
+  const titleY = cy - 18;
   parts.push(
-    `<text x="${fmt(cx)}" y="${fmt(cy - 16)}" font-family="sans-serif" font-size="${labelSize}" font-weight="700" fill="#0f172a" text-anchor="middle">${title}</text>`,
+    `<text x="${fmt(labelCenterX)}" y="${fmt(titleY)}" font-family="sans-serif" font-size="${labelSize}" font-weight="700" fill="#0f172a" text-anchor="middle">${title}</text>`,
   );
   if (titleMl) {
     parts.push(
-      `<text x="${fmt(cx)}" y="${fmt(cy - 1)}" font-family="sans-serif" font-size="${Math.max(labelSize - 1, 9)}" fill="#334155" text-anchor="middle">${titleMl}</text>`,
+      `<text x="${fmt(labelCenterX)}" y="${fmt(titleY + 14)}" font-family="sans-serif" font-size="${Math.max(labelSize - 1, 8.5)}" fill="#334155" text-anchor="middle">${titleMl}</text>`,
     );
   }
+  const qtyY = Math.min(grainY + grainHalf + 18, innerY + innerH - 18);
   parts.push(
-    `<text x="${fmt(cx)}" y="${fmt(cy + innerH * 0.36)}" font-family="sans-serif" font-size="9.5" fill="#475569" text-anchor="middle">Cut / എണ്ണം: ${piece.cutQuantity} • ${escapeXml(piece.fabricLayer)}</text>`,
+    `<text x="${fmt(labelCenterX)}" y="${fmt(qtyY)}" font-family="sans-serif" font-size="9" fill="#475569" text-anchor="middle">Cut / എണ്ണം: ${piece.cutQuantity} • ${escapeXml(piece.fabricLayer)}</text>`,
   );
 
   // Seam & hem allowance labels
   if (showAllowances && geometry.allowanceLabels.length > 0) {
-    parts.push(`<g data-layer="allowance-labels" font-family="sans-serif" font-size="8.5" fill="#475569">`);
+    parts.push(`<g data-layer="allowance-labels" font-family="sans-serif" font-size="8" fill="#475569">`);
     for (const lbl of geometry.allowanceLabels) {
+      const anchor = lbl.anchor ?? "middle";
       const transform = lbl.rotate
         ? ` transform="rotate(${lbl.rotate} ${fmt(lbl.x)} ${fmt(lbl.y)})"`
         : "";
       parts.push(
-        `<text x="${fmt(lbl.x)}" y="${fmt(lbl.y)}" text-anchor="middle"${transform}>${escapeXml(lbl.text)}</text>`,
+        `<text x="${fmt(lbl.x)}" y="${fmt(lbl.y)}" text-anchor="${anchor}"${transform}>${escapeXml(lbl.text)}</text>`,
       );
     }
     parts.push(`</g>`);
   }
 
-  // Dimension callouts
+  // Dimension callouts (kept clear of top/side SA labels)
   if (includeDimensions) {
     const wLabel =
       piece.cutWidth !== null
@@ -599,16 +758,17 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
       piece.cutLength !== null
         ? `Cut L: ${formatCalculatedValue(piece.cutLength)} ${piece.unit}`
         : `Length: —`;
+    const dimRightX = outerX + outerW + (showAllowances ? 26 : 16);
 
     parts.push(
-      `<text x="${fmt(padding + outerW / 2)}" y="${fmt(padding - 14)}" font-family="sans-serif" font-size="11" fill="#0f172a" text-anchor="middle">${escapeXml(wLabel)}</text>`,
-      `<text x="${fmt(padding + outerW + 16)}" y="${fmt(padding + outerH / 2)}" font-family="sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" transform="rotate(90 ${fmt(padding + outerW + 16)} ${fmt(padding + outerH / 2)})">${escapeXml(lLabel)}</text>`,
+      `<text x="${fmt(outerX + outerW / 2)}" y="${fmt(outerY - 22)}" font-family="sans-serif" font-size="11" fill="#0f172a" text-anchor="middle">${escapeXml(wLabel)}</text>`,
+      `<text x="${fmt(dimRightX)}" y="${fmt(outerY + outerH / 2)}" font-family="sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" transform="rotate(90 ${fmt(dimRightX)} ${fmt(outerY + outerH / 2)})">${escapeXml(lLabel)}</text>`,
     );
   }
 
   // Visual-guide footer note inside the SVG
   parts.push(
-    `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 8)}" font-family="sans-serif" font-size="8" fill="#64748b" text-anchor="middle">Visual guide only — verify fit on sample fabric before production cutting</text>`,
+    `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 10)}" font-family="sans-serif" font-size="8" fill="#64748b" text-anchor="middle">Visual guide only — verify fit on sample fabric before production cutting</text>`,
   );
 
   parts.push(`</svg>`);
