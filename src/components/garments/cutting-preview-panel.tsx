@@ -411,6 +411,145 @@ export function CuttingPreviewPanel({
       </div>
 
       {result.pieces.length > 0 ? (
+            {result.pieces.length > 0 ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h4 className="font-semibold text-foreground">
+                {bi("തുണി അളവ് അനുസരിച്ചുള്ള ലേഔട്ട്", "Material-Based Cutting Layout")}
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                {bi(
+                  "ഈ അളവുകൾ പ്രിവ്യൂയ്ക്ക് മാത്രമാണ് (സേവ് ചെയ്യില്ല). എല്ലാവയും ഒരൊറ്റ തുണിയിൽ ഒതുങ്ങുന്നുണ്ടോ എന്നും പാഴാക്കൽ എത്രയെന്നും പരിശോധിക്കുക.",
+                  "Preview-only inputs (not saved). Check whether all pieces fit on one cloth and estimate fabric wastage.",
+                )}
+              </p>
+            </div>
+            {layoutResult ? (
+              <Badge variant={layoutResult.fitsAll ? "secondary" : "destructive"}>
+                {layoutResult.fitsAll
+                  ? bi("എല്ലാം ഒതുങ്ങുന്നു", "All pieces fit")
+                  : bi(
+                      `${layoutResult.totalOverflowCount} പീസുകൾ ഒതുങ്ങുന്നില്ല`,
+                      `${layoutResult.totalOverflowCount} overflow`,
+                    )}
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 rounded-xl border bg-background p-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Field
+              label={bi(`തുണി വീതി (${outputUnit})`, `Material Width (${outputUnit})`)}
+              htmlFor="cut-layout-width"
+            >
+              <Input
+                id="cut-layout-width"
+                type="number"
+                step="0.5"
+                min="1"
+                className="h-10"
+                value={materialWidthInput}
+                onChange={(e) => setMaterialWidthInput(e.target.value)}
+              />
+            </Field>
+            <Field
+              label={bi(`തുണി നീളം (${outputUnit})`, `Material Length (${outputUnit})`)}
+              htmlFor="cut-layout-length"
+            >
+              <Input
+                id="cut-layout-length"
+                type="number"
+                step="0.5"
+                min="1"
+                className="h-10"
+                value={materialLengthInput}
+                onChange={(e) => setMaterialLengthInput(e.target.value)}
+              />
+            </Field>
+            <Field label={bi("തുണി മോഡ്", "Fabric Mode")} htmlFor="cut-layout-mode">
+              <Select value={fabricMode} onValueChange={(v) => setFabricMode(v as FabricMode)}>
+                <SelectTrigger id="cut-layout-mode" className="h-10">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="open">{bi("തുറന്നത് (ഒറ്റ പാളി)", "Open (Single Layer)")}</SelectItem>
+                  <SelectItem value="folded">{bi("മടക്കിയത് (ഇരട്ട പാളി)", "Folded (Double Layer)")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field
+              label={bi(`കട്ടിംഗ് ഗ്യാപ്പ് (${outputUnit})`, `Cutting Gap (${outputUnit})`)}
+              htmlFor="cut-layout-gap"
+            >
+              <Input
+                id="cut-layout-gap"
+                type="number"
+                step="0.05"
+                min="0"
+                className="h-10"
+                value={cuttingGapInput}
+                onChange={(e) => setCuttingGapInput(e.target.value)}
+              />
+            </Field>
+            <div className="flex items-center justify-between gap-2 self-end rounded-lg border px-3 py-2.5">
+              <Label htmlFor="cut-layout-oneway" className="text-xs leading-tight">
+                {bi("വൺ-വേ പ്രിന്റ്", "One-way print")}
+              </Label>
+              <Switch
+                id="cut-layout-oneway"
+                checked={oneWayPrint}
+                onCheckedChange={setOneWayPrint}
+              />
+            </div>
+          </div>
+
+          {layoutResult?.sheets.map((sheet) => {
+            const layoutSvg = generateLayoutSvg(sheet, {
+              showGrid,
+              includeDimensions,
+              diagramConfigs: diagramConfigsById,
+            });
+            const layoutUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(layoutSvg)}`;
+
+            return (
+              <article key={sheet.group} className="space-y-3 rounded-xl border bg-background p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h5 className="font-semibold text-foreground">
+                      {sheet.labelMl} <span className="text-muted-foreground">· {sheet.labelEn}</span>
+                    </h5>
+                    <p className="text-xs text-muted-foreground">
+                      {bi("ഉപയോഗിച്ച നീളം", "Used")}: {formatCalculatedValue(sheet.usedLength)} {sheet.unit} ·{" "}
+                      {bi("ബാക്കി", "Remaining")}: {formatCalculatedValue(sheet.remainingLength)} {sheet.unit} ·{" "}
+                      {bi("ഉപയോഗം", "Utilization")}: {sheet.utilizationPercent.toFixed(1)}% ·{" "}
+                      {bi("പാഴാക്കൽ", "Wastage")}: {sheet.wastagePercent.toFixed(1)}%
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      downloadLayoutSvg(sheet, showGrid, includeDimensions, diagramConfigsById)
+                    }
+                  >
+                    <Download className="size-4" />{" "}
+                    {bi("ലേഔട്ട് ഡൗൺലോഡ്", "Download Layout SVG")}
+                  </Button>
+                </div>
+                <div className="flex min-h-64 items-center justify-center overflow-auto rounded-lg border bg-white p-2">
+                  <img
+                    src={layoutUrl}
+                    alt={bi(sheet.labelMl, `${sheet.labelEn} cutting layout`)}
+                    className="h-auto w-full max-w-3xl object-contain"
+                  />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
+
         <div>
           <h4 className="mb-2 font-semibold text-foreground">
             {bi("SVG ഡയഗ്രങ്ങൾ", "SVG Diagrams")}
