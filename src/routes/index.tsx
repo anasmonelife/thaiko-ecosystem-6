@@ -49,11 +49,24 @@ function Index() {
         <p className="mt-4 max-w-xl text-base text-muted-foreground">
           ഡിസൈനുകൾ, അളവുകൾ, ടെയ്‌ലർമാർ, തയ്യൽ ഓർഡറുകൾ — Thaiko ടീമിനുള്ള മാനേജ്മെന്റ് സിസ്റ്റം.
         </p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Link
+            to="/customer/login"
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:w-fit"
+          >
+            <UserRound className="size-5" />
+            കസ്റ്റമർ ലോഗിൻ <span className="text-sm font-normal opacity-80">(Customer Login)</span>
+            <ArrowRight className="size-5" />
+          </Link>
 
-        <Link
-          to="/dashboard"
-          className="mt-8 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:w-fit"
-        >
+          <Link
+            to="/dashboard"
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl border bg-card px-6 text-base font-semibold text-foreground transition-colors hover:bg-accent sm:w-fit"
+          >
+            സ്റ്റാഫ് ലോഗിൻ <span className="text-sm font-normal text-muted-foreground">(Staff Login)</span>
+          </Link>
+        </div>
+
           ലോഗിൻ ചെയ്യുക <span className="text-sm font-normal opacity-80">(Sign in)</span>
           <ArrowRight className="size-5" />
         </Link>
