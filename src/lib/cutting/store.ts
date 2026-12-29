@@ -269,21 +269,24 @@ function rowToSettings(row: SettingsRow): CuttingSettings {
 
 export async function loadSmartCutting(
   modelId: string,
+  modelVersion: number,
 ): Promise<{ pieces: PatternPiece[]; settings: CuttingSettings; error: string | null }> {
   const [piecesRes, settingsRes] = await Promise.all([
     supabase
       .from("garment_pattern_pieces")
       .select(
-        "id, model_id, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
+        "id, model_id, model_version, code, name_en, name_ml, piece_type, cut_quantity, fabric_layer, fold_requirement, grainline, seam_allowance, hem_allowance, allowance_unit, drafting_rule_ref, diagram_config, notes, sort_order",
       )
       .eq("model_id", modelId)
+      .eq("model_version", modelVersion)
       .order("sort_order", { ascending: true }),
     supabase
       .from("garment_cutting_settings")
       .select(
-        "model_id, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
+        "model_id, model_version, fit_type, fabric_type, fabric_stretch, ease_unit, ease_config, front_back_distribution, shoulder_adjustment, armhole_adjustment, default_seam_allowance, default_hem_allowance, lining_config",
       )
       .eq("model_id", modelId)
+      .eq("model_version", modelVersion)
       .maybeSingle(),
   ]);
 
@@ -295,14 +298,86 @@ export async function loadSmartCutting(
     };
   }
 
-  const pieceRows = piecesRes.data ?? [];
-  const settingsRow = settingsRes.data;
-
   return {
-    pieces: pieceRows.map(rowToPiece),
-    settings: settingsRow ? rowToSettings(settingsRow) : defaultCuttingSettings(modelId),
+    pieces: (piecesRes.data ?? []).map(rowToPiece),
+    settings: settingsRes.data
+      ? rowToSettings(settingsRes.data)
+      : defaultCuttingSettings(modelId),
     error: null,
   };
+}
+
+export async function saveSmartCutting(
+  modelId: string,
+  modelVersion: number,
+  pieces: readonly PatternPiece[],
+  settings: CuttingSettings,
+): Promise<{ ok: boolean; error?: string }> {
+  const settingsPayload = {
+    model_id: modelId,
+    model_version: modelVersion,
+    fit_type: settings.fitType,
+    fabric_type: settings.fabricType.trim(),
+    fabric_stretch: settings.fabricStretch,
+    ease_unit: settings.easeUnit,
+    ease_config: toJsonObject(settings.easeConfig),
+    front_back_distribution: toJsonObject(settings.frontBackDistribution),
+    shoulder_adjustment: settings.shoulderAdjustment,
+    armhole_adjustment: settings.armholeAdjustment,
+    default_seam_allowance: settings.defaultSeamAllowance,
+    default_hem_allowance: settings.defaultHemAllowance,
+    lining_config: toJsonObject(settings.liningConfig),
+  };
+
+  const { error: settingsError } = await supabase
+    .from("garment_cutting_settings")
+    .upsert(settingsPayload, {
+      onConflict: "model_id,model_version",
+    });
+  if (settingsError) return { ok: false, error: settingsError.message };
+
+  if (pieces.length > 0) {
+    const rows = pieces.map((piece, index) => ({
+      id: piece.id,
+      model_id: modelId,
+      model_version: modelVersion,
+      code: piece.code.trim().toUpperCase(),
+      name_en: piece.nameEn.trim(),
+      name_ml: piece.nameMl.trim(),
+      piece_type: piece.pieceType,
+      cut_quantity: piece.cutQuantity,
+      fabric_layer: piece.fabricLayer,
+      fold_requirement: piece.foldRequirement,
+      grainline: piece.grainline,
+      seam_allowance: piece.seamAllowance,
+      hem_allowance: piece.hemAllowance,
+      allowance_unit: piece.allowanceUnit,
+      drafting_rule_ref: piece.draftingRuleRef ?? null,
+      diagram_config: toJsonObject(piece.diagramConfig),
+      notes: piece.notes.trim(),
+      sort_order: index,
+    }));
+
+    const { error: upsertError } = await supabase
+      .from("garment_pattern_pieces")
+      .upsert(rows, { onConflict: "id" });
+    if (upsertError) return { ok: false, error: upsertError.message };
+  }
+
+  const keepPieceIds = pieces.map((piece) => piece.id);
+  const deletePiecesQuery = supabase
+    .from("garment_pattern_pieces")
+    .delete()
+    .eq("model_id", modelId)
+    .eq("model_version", modelVersion);
+
+  const { error: deletePiecesError } =
+    keepPieceIds.length > 0
+      ? await deletePiecesQuery.not("id", "in", `(${keepPieceIds.join(",")})`)
+      : await deletePiecesQuery;
+
+  if (deletePiecesError) return { ok: false, error: deletePiecesError.message };
+  return { ok: true };
 }
 
 export async function saveSmartCutting(
