@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 // Add import
 import { resetGarmentModels } from "@/lib/garment-store";
+import { canManageCustomers, isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
 
 
 import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, UserRound, Users } from "lucide-react";
