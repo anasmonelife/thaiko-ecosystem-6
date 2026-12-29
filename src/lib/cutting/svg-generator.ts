@@ -774,3 +774,55 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   parts.push(`</svg>`);
   return parts.join("\n");
 }
+export interface PieceShapePaths {
+  silhouette: ResolvedSilhouette;
+  stitchPath: string;
+  cutPath: string;
+}
+
+/**
+ * Exposes the piece's exact proportional cut/stitch paths at a local (0, 0) origin
+ * for reuse inside the combined material layout SVG.
+ */
+export function buildPieceShapePaths(
+  piece: CalculatedPiece,
+  options: {
+    widthPx: number;
+    heightPx: number;
+    scalePxPerUnit: number;
+    diagramConfig?: PatternDiagramConfig;
+  },
+): PieceShapePaths {
+  const silhouette = resolveSilhouette(piece.pieceType, options.diagramConfig?.silhouette);
+  const sideLeft = piece.foldRequirement === "none" ? piece.seamAllowance * options.scalePxPerUnit : 0;
+  const sideRight = piece.seamAllowance * options.scalePxPerUnit;
+  const topSeam = piece.seamAllowance * options.scalePxPerUnit;
+  const bottomHem = piece.hemAllowance * options.scalePxPerUnit;
+
+  const innerW = Math.max(options.widthPx - sideLeft - sideRight, 2);
+  const innerH = Math.max(options.heightPx - topSeam - bottomHem, 2);
+
+  const geometry = buildGeometry(
+    piece,
+    silhouette,
+    sideLeft,
+    topSeam,
+    innerW,
+    innerH,
+    0,
+    0,
+    options.widthPx,
+    options.heightPx,
+    sideLeft,
+    sideRight,
+    topSeam,
+    bottomHem,
+  );
+
+  return {
+    silhouette,
+    stitchPath: geometry.stitchPath,
+    cutPath: geometry.cutPath,
+  };
+}
+
