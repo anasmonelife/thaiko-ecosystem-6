@@ -88,6 +88,22 @@ function downloadLayoutSvg(
   URL.revokeObjectURL(blobUrl);
 }
 
+function downloadPieceSvg(
+  piece: CalculatedPiece,
+  showGrid: boolean,
+  includeDimensions: boolean,
+  diagramConfig: PatternDiagramConfig,
+) {
+  const svg = generatePieceSvg(piece, { showGrid, includeDimensions, diagramConfig });
+  const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = `${piece.code.toLowerCase()}-pattern.svg`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(blobUrl);
+}
 
 export function CuttingPreviewPanel({
   measurements,
