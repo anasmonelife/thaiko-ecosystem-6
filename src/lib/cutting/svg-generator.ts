@@ -10,7 +10,30 @@ export interface SvgOptions {
   paddingPx?: number;
   showGrid?: boolean;
   includeDimensions?: boolean;
+  /** Lettered markers on the key measurement points, with a legend of their values. Default: true. */
+  showPointScales?: boolean;
+  /** Printable calibration square (1 inch or 5 cm) drawn at the diagram's scale. Default: true. */
+  showCalibrationSquare?: boolean;
+  /**
+   * When true the SVG carries physical width/height (in / cm), so printing it at 100%
+   * gives a true-size pattern. Use for downloads; on-screen previews stay in pixels.
+   */
+  actualSize?: boolean;
   diagramConfig?: PatternDiagramConfig;
+}
+
+export interface PointScale {
+  /** Marker letter shown on the diagram and in the legend. */
+  marker: string;
+  labelEn: string;
+  labelMl: string;
+  /** Value in the piece's unit, or null when the piece has no calculated size. */
+  value: number | null;
+  /** "rule" = taken from a drafting rule, "net" = the piece's calculated size, "guide" = proportional estimate. */
+  source: "rule" | "net" | "guide";
+  /** Marker position in SVG pixels. */
+  x: number;
+  y: number;
 }
 
 type ResolvedSilhouette = Exclude<DiagramSilhouette, "auto">;
@@ -558,6 +581,115 @@ function buildGeometry(
   }
 }
 
+interface PointSpec {
+  labelEn: string;
+  labelMl: string;
+  /** Position as a fraction of the net (stitch-line) box. */
+  fx: number;
+  fy: number;
+  /** Guide value as a fraction of net width (w) and net length (l). */
+  w?: number;
+  l?: number;
+  /** Diagonal guide value: hypot(w * netWidth, l * netLength). */
+  diagonal?: boolean;
+  /** Drafting-rule target that overrides the guide value when the model defines it. */
+  target?: string;
+  /** Fixed exact value (e.g. allowances). */
+  exact?: number;
+  /** True when the value is the piece's own calculated net size. */
+  net?: boolean;
+}
+
+function pointSpecs(piece: CalculatedPiece, silhouette: ResolvedSilhouette): PointSpec[] {
+  switch (silhouette) {
+    case "bodice": {
+      const neckDepth = piece.pieceType === "back_body" ? 0.045 : 0.095;
+      return [
+        { labelEn: "Neck width", labelMl: "കഴുത്ത് വീതി", fx: 0.3, fy: 0, w: 0.3, target: "neck_width" },
+        { labelEn: "Neck depth", labelMl: "കഴുത്ത് ആഴം", fx: 0, fy: neckDepth, l: neckDepth, target: "neck_depth" },
+        { labelEn: "Shoulder", labelMl: "ഷോൾഡർ", fx: 0.74, fy: 0.03, w: 0.44, l: 0.03, diagonal: true, target: "shoulder_width" },
+        { labelEn: "Armhole depth", labelMl: "കൈക്കുഴി ആഴം", fx: 1, fy: 0.24, l: 0.24, target: "armhole_depth" },
+        { labelEn: "Waist width", labelMl: "അരക്കെട്ട് വീതി", fx: 0.9, fy: 0.48, w: 0.9 },
+        { labelEn: "Hip width", labelMl: "ഇടുപ്പ് വീതി", fx: 1, fy: 0.72, w: 1, net: true },
+        { labelEn: "Total length", labelMl: "ആകെ നീളം", fx: 0.5, fy: 1, l: 1, net: true },
+      ];
+    }
+    case "sleeve":
+      return [
+        { labelEn: "Cap height", labelMl: "ക്യാപ് ഉയരം", fx: 0, fy: 0.24, l: 0.24 },
+        { labelEn: "Sleeve width", labelMl: "കൈ വീതി", fx: 1, fy: 0.24, w: 1, net: true },
+        { labelEn: "Sleeve length", labelMl: "കൈ നീളം", fx: 0.5, fy: 1, l: 1, net: true },
+        { labelEn: "Wrist opening", labelMl: "കൈ ഓപ്പണിംഗ്", fx: 0.8, fy: 1, w: 0.6 },
+      ];
+    case "bottom":
+      return [
+        { labelEn: "Waist", labelMl: "അരക്കെട്ട്", fx: 0.74, fy: 0, w: 0.74 },
+        { labelEn: "Rise depth", labelMl: "റൈസ് ആഴം", fx: 1, fy: 0.29, l: 0.29 },
+        { labelEn: "Knee width", labelMl: "മുട്ട് വീതി", fx: 0.66, fy: 0.62, w: 0.639 },
+        { labelEn: "Bottom opening", labelMl: "ബോട്ടം ഓപ്പണിംഗ്", fx: 0.6, fy: 1, w: 0.56, target: "bottom_width" },
+        { labelEn: "Total length", labelMl: "ആകെ നീളം", fx: 0.04, fy: 1, l: 1, net: true },
+      ];
+    case "rectangle":
+    default:
+      return [
+        { labelEn: "Net width", labelMl: "നെറ്റ് വീതി", fx: 0.5, fy: 0, w: 1, net: true },
+        { labelEn: "Net length", labelMl: "നെറ്റ് നീളം", fx: 1, fy: 0.3, l: 1, net: true },
+        { labelEn: "Seam allowance", labelMl: "തയ്യൽ അലവൻസ്", fx: 0, fy: 0.3, exact: piece.seamAllowance },
+        { labelEn: "Hem allowance", labelMl: "ഹെം അലവൻസ്", fx: 0.5, fy: 1, exact: piece.hemAllowance },
+      ];
+  }
+}
+
+/**
+ * Key measurement points of a piece: where each marker sits on the drawn net shape
+ * and the value it stands for. Values from drafting rules and the calculated net size
+ * are exact; the rest follow the drawn proportions and are marked as guides.
+ */
+export function buildPointScales(
+  piece: CalculatedPiece,
+  silhouette: ResolvedSilhouette,
+  box: { x: number; y: number; width: number; height: number },
+): PointScale[] {
+  const netW = piece.netWidth;
+  const netL = piece.netLength;
+
+  return pointSpecs(piece, silhouette).map((spec, index) => {
+    const ruleValue = spec.target
+      ? piece.dimensions.find((d) => d.targetDimension === spec.target && !d.error)?.netValue
+      : undefined;
+
+    let value: number | null;
+    let source: PointScale["source"];
+    if (ruleValue !== undefined) {
+      value = ruleValue;
+      source = "rule";
+    } else if (spec.exact !== undefined) {
+      value = spec.exact;
+      source = "net";
+    } else {
+      const wPart = spec.w !== undefined ? (netW === null ? null : spec.w * netW) : 0;
+      const lPart = spec.l !== undefined ? (netL === null ? null : spec.l * netL) : 0;
+      if (wPart === null || lPart === null) value = null;
+      else value = spec.diagonal ? Math.hypot(wPart, lPart) : wPart + lPart;
+      source = spec.net ? "net" : "guide";
+    }
+
+    return {
+      marker: String.fromCharCode(65 + index),
+      labelEn: spec.labelEn,
+      labelMl: spec.labelMl,
+      value,
+      source,
+      x: box.x + box.width * spec.fx,
+      y: box.y + box.height * spec.fy,
+    };
+  });
+}
+
+function physicalSize(px: number, scale: number, unit: CalculatedPiece["unit"]): string {
+  return `${(px / scale).toFixed(3)}${unit === "inch" ? "in" : "cm"}`;
+}
+
 /**
  * Generates a deterministic SVG visual guide for a single calculated pattern piece.
  * Proportion-based shapes are guides only; a pattern expert must verify fit on sample fabric.
@@ -570,6 +702,9 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   const includeDimensions = options.includeDimensions ?? true;
   const showNotches = options.diagramConfig?.showNotches ?? true;
   const showAllowances = options.diagramConfig?.showAllowances ?? true;
+  const showPointScales = options.showPointScales ?? true;
+  const showCalibrationSquare = options.showCalibrationSquare ?? true;
+  const actualSize = options.actualSize ?? false;
   const silhouette = resolveSilhouette(piece.pieceType, options.diagramConfig?.silhouette);
 
   const fallbackW = piece.unit === "inch" ? 12 : 30;
@@ -594,7 +729,6 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   // Ensure the canvas is wide enough for the footer and piece labels even on tall/narrow pieces
   const minCanvasW = 320;
   const canvasW = Math.max(Math.ceil(outerW + padding * 2), minCanvasW);
-  const canvasH = Math.ceil(outerH + padding * 2);
 
   // Center the piece horizontally inside the canvas
   const outerX = Math.round((canvasW - outerW) / 2);
@@ -604,6 +738,20 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   const innerY = outerY + topSeam;
   const innerW = Math.max(outerW - sideLeft - sideRight, 4);
   const innerH = Math.max(outerH - topSeam - bottomHem, 4);
+
+  const pointScales = showPointScales
+    ? buildPointScales(piece, silhouette, { x: innerX, y: innerY, width: innerW, height: innerH })
+    : [];
+
+  // Extra band under the piece: point legend, then calibration square, then footer notes.
+  const calUnits = piece.unit === "cm" ? 5 : 1;
+  const calPx = calUnits * scale;
+  const legendTop = outerY + outerH + 30;
+  const legendH = pointScales.length > 0 ? 18 + pointScales.length * 12 : 0;
+  const calTop = legendTop + legendH + (legendH > 0 ? 4 : 0);
+  const calH = showCalibrationSquare ? Math.max(calPx, 24) + 10 : 0;
+  const extraH = legendH + calH + (legendH > 0 ? 4 : 0);
+  const canvasH = Math.ceil(outerH + padding * 2 + extraH + (extraH > 0 ? 22 : 0));
 
   const cx = innerX + innerW / 2;
   const cy = innerY + innerH / 2;
@@ -633,7 +781,7 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
   const grainHalf = Math.max(Math.min(innerW, innerH) * 0.16, 14);
 
   const parts: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvasW} ${canvasH}" width="${canvasW}" height="${canvasH}" role="img" aria-label="${title}" data-silhouette="${silhouette}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvasW} ${canvasH}" width="${actualSize ? physicalSize(canvasW, scale, piece.unit) : canvasW}" height="${actualSize ? physicalSize(canvasH, scale, piece.unit) : canvasH}" role="img" aria-label="${title}" data-silhouette="${silhouette}" data-actual-size="${actualSize}">`,
     `<rect x="0" y="0" width="${canvasW}" height="${canvasH}" fill="#ffffff" />`,
   ];
 
@@ -766,7 +914,53 @@ export function generatePieceSvg(piece: CalculatedPiece, options: SvgOptions = {
     );
   }
 
-  // Visual-guide footer note inside the SVG
+  // Pattern point scale: lettered markers on the shape + legend with their values
+  if (pointScales.length > 0) {
+    parts.push(`<g data-layer="point-scales" font-family="sans-serif">`);
+    for (const point of pointScales) {
+      parts.push(
+        `<g data-point="${point.marker}" data-source="${point.source}">`,
+        `<circle cx="${fmt(point.x)}" cy="${fmt(point.y)}" r="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.2" />`,
+        `<text x="${fmt(point.x)}" y="${fmt(point.y + 2.8)}" font-size="8" font-weight="700" fill="#0f766e" text-anchor="middle">${point.marker}</text>`,
+        `</g>`,
+      );
+    }
+    const legendX = 16;
+    parts.push(
+      `<text x="${legendX}" y="${fmt(legendTop + 8)}" font-size="9" font-weight="700" fill="#0f766e">Point measurements / പോയിന്റ് അളവുകൾ (~ = guide)</text>`,
+    );
+    pointScales.forEach((point, index) => {
+      const valueText =
+        point.value === null
+          ? "—"
+          : `${point.source === "guide" ? "~" : ""}${formatCalculatedValue(point.value)} ${piece.unit}${point.source === "rule" ? " (rule)" : ""}`;
+      parts.push(
+        `<text x="${legendX}" y="${fmt(legendTop + 22 + index * 12)}" font-size="8.5" fill="#0f172a"><tspan font-weight="700" fill="#0f766e">${point.marker}</tspan> ${escapeXml(point.labelEn)} / ${escapeXml(point.labelMl)}: <tspan font-weight="700">${escapeXml(valueText)}</tspan></text>`,
+      );
+    });
+    parts.push(`</g>`);
+  }
+
+  // Calibration square: exactly 1 inch / 5 cm at this diagram's scale
+  if (showCalibrationSquare) {
+    const calLabel = piece.unit === "cm" ? "5 cm × 5 cm" : "1 inch × 1 inch";
+    const textX = 16 + calPx + 8;
+    parts.push(
+      `<g data-layer="calibration-square" data-size="${calUnits}" data-unit="${piece.unit}">`,
+      `<rect x="16" y="${fmt(calTop)}" width="${fmt(calPx)}" height="${fmt(calPx)}" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" />`,
+      `<text x="${fmt(textX)}" y="${fmt(calTop + 9)}" font-family="sans-serif" font-size="8.5" font-weight="700" fill="#0f172a">Calibration / കാലിബ്രേഷൻ: ${calLabel}</text>`,
+      `<text x="${fmt(textX)}" y="${fmt(calTop + 20)}" font-family="sans-serif" font-size="7.5" fill="#475569">${actualSize ? "Must measure exactly this size on the printed page" : "Drawn to this diagram's scale (screen preview is not actual size)"}</text>`,
+      `</g>`,
+    );
+  }
+
+  // Footer notes inside the SVG
+  if (showCalibrationSquare || pointScales.length > 0) {
+    parts.push(
+      `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 32)}" font-family="sans-serif" font-size="7.5" font-weight="600" fill="#b45309" text-anchor="middle">Print the downloaded SVG at 100% Actual Size (Fit to Page OFF)</text>`,
+      `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 21)}" font-family="sans-serif" font-size="7.5" font-weight="600" fill="#b45309" text-anchor="middle">Verify the calibration square with a physical ruler before cutting</text>`,
+    );
+  }
   parts.push(
     `<text x="${fmt(canvasW / 2)}" y="${fmt(canvasH - 10)}" font-family="sans-serif" font-size="8" fill="#64748b" text-anchor="middle">Visual guide only — verify fit on sample fabric before production cutting</text>`,
   );
