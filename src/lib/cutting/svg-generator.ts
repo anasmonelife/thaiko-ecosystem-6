@@ -1,5 +1,6 @@
 import { formatCalculatedValue } from "./formula-parser";
 import type { CalculatedPiece } from "./engine";
+import type { PatternDiagramConfig } from "./types";
 
 export interface SvgOptions {
   /** Pixels per output unit (inch or cm) for the diagram body. */
@@ -9,6 +10,7 @@ export interface SvgOptions {
   paddingPx?: number;
   showGrid?: boolean;
   includeDimensions?: boolean;
+  diagramConfig?: PatternDiagramConfig;
 }
 
 function escapeXml(raw: string): string {
