@@ -295,8 +295,10 @@ export type Database = {
           fit_type: string
           front_back_distribution: NonNullable<Json>
           lining_config: NonNullable<Json>
-          model_id: string
+                    model_id: string
+          model_version: number
           shoulder_adjustment: number
+
           updated_at: string
           updated_by: string | null
         }
@@ -313,8 +315,10 @@ export type Database = {
           fit_type?: string
           front_back_distribution?: NonNullable<Json>
           lining_config?: NonNullable<Json>
-          model_id: string
+                   model_id?: string
+          model_version?: number
           shoulder_adjustment?: number
+
           updated_at?: string
           updated_by?: string | null
         }
@@ -330,19 +334,22 @@ export type Database = {
           fit_type?: string
           front_back_distribution?: NonNullable<Json>
           lining_config?: NonNullable<Json>
-          model_id?: string
+                    model_id?: string
+          model_version?: number
           shoulder_adjustment?: number
+
           updated_at?: string
           updated_by?: string | null
         }
         Relationships: [
-          {
+                   {
             foreignKeyName: "garment_cutting_settings_model_id_fkey"
             columns: ["model_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "garment_models"
             referencedColumns: ["id"]
           },
+
         ]
       }
       garment_drafting_rules: {
@@ -481,8 +488,10 @@ export type Database = {
           grainline: string
           hem_allowance: number
           id: string
-          model_id: string
+                   model_id: string
+          model_version: number
           name_en: string
+
           name_ml: string
           notes: string
           piece_type: string
@@ -504,8 +513,10 @@ export type Database = {
           grainline?: string
           hem_allowance?: number
           id?: string
-          model_id: string
+                    model_id: string
+          model_version?: number
           name_en: string
+
           name_ml: string
           notes?: string
           piece_type: string
@@ -526,8 +537,10 @@ export type Database = {
           grainline?: string
           hem_allowance?: number
           id?: string
-          model_id?: string
+                    model_id?: string
+          model_version?: number
           name_en?: string
+
           name_ml?: string
           notes?: string
           piece_type?: string
