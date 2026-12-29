@@ -1,13 +1,11 @@
 import { z } from "zod";
 
+/** Maps to existing public.garment_categories (text primary key). */
 export interface ProductCategory {
   id: string;
-  slug: string;
+  codePrefix: string;
   nameMl: string;
   nameEn: string;
-  descriptionMl: string;
-  descriptionEn: string;
-  imageUrl: string | null;
   sortOrder: number;
   isActive: boolean;
   createdAt: string;
@@ -57,7 +55,7 @@ export interface CatalogueProduct {
 
 export const productFormSchema = z
   .object({
-    categoryId: z.string().uuid().nullable(),
+    categoryId: z.string().trim().min(1).nullable(),
     sku: z.string().trim().min(2, "SKU നൽകുക (Enter SKU)").max(40),
     nameMl: z.string().trim().min(1, "മലയാളം പേര് നൽകുക (Enter Malayalam name)").max(160),
     nameEn: z.string().trim().min(1, "English name നൽകുക (Enter English name)").max(160),
