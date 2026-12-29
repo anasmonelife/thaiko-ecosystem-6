@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { MapPin, Pencil, Phone, Plus, Search, ShieldAlert, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
+
 import { canManageCustomers, isAdminRole, wardNumbers } from "@/lib/roles";
 import {
   createCustomer,
@@ -45,7 +45,9 @@ export const Route = createFileRoute("/_authenticated/customers")({
 });
 
 function CustomersPage() {
-  const { roles } = useAuth();
+  const { me } = Route.useRouteContext();
+const roles = me.roles;
+
   const allowed = canManageCustomers(roles);
   const admin = isAdminRole(roles);
   const queryClient = useQueryClient();
