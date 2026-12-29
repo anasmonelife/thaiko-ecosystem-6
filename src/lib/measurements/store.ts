@@ -8,29 +8,6 @@ import type {
 const MEASUREMENT_COLUMNS =
   "id, customer_id, model_id, model_version, unit, values, notes, status, measured_by, measured_at, approved_by, approved_at, created_at, updated_at";
 
-// Temporary wrappers until `customer_measurements` and `customers` are regenerated in types.ts
-function measurementsTable() {
-  return (
-    supabase as unknown as {
-      from: (table: "customer_measurements") => ReturnType<typeof supabase.from>;
-    }
-  ).from("customer_measurements");
-}
-
-function customersTable() {
-  return (
-    supabase as unknown as {
-      from: (table: "customers") => ReturnType<typeof supabase.from>;
-    }
-  ).from("customers");
-}
-
-interface CustomerLookupRow {
-  id: string;
-  full_name: string;
-  phone: string;
-}
-
 export async function listMeasurementModels(): Promise<MeasurementModelOption[]> {
   const { data, error } = await supabase
     .from("garment_models")
@@ -38,13 +15,16 @@ export async function listMeasurementModels(): Promise<MeasurementModelOption[]>
     .order("name", { ascending: true });
 
   if (error) throw error;
-  return (data ?? []) as MeasurementModelOption[];
+  return data ?? [];
 }
 
 export async function listMeasurements(): Promise<MeasurementSummaryRow[]> {
   const [measurementsRes, customersRes, modelsRes] = await Promise.all([
-    measurementsTable().select(MEASUREMENT_COLUMNS).order("updated_at", { ascending: false }),
-    customersTable().select("id, full_name, phone"),
+    supabase
+      .from("customer_measurements")
+      .select(MEASUREMENT_COLUMNS)
+      .order("updated_at", { ascending: false }),
+    supabase.from("customers").select("id, full_name, phone"),
     supabase.from("garment_models").select("id, name, code"),
   ]);
 
@@ -52,17 +32,14 @@ export async function listMeasurements(): Promise<MeasurementSummaryRow[]> {
   if (customersRes.error) throw customersRes.error;
   if (modelsRes.error) throw modelsRes.error;
 
-  const customersById = new Map<string, CustomerLookupRow>();
-  for (const customer of (customersRes.data ?? []) as unknown as CustomerLookupRow[]) {
-    customersById.set(customer.id, customer);
-  }
+  const customersById = new Map(
+    (customersRes.data ?? []).map((customer) => [customer.id, customer]),
+  );
+  const modelsById = new Map(
+    (modelsRes.data ?? []).map((model) => [model.id, model]),
+  );
 
-  const modelsById = new Map<string, MeasurementModelOption>();
-  for (const model of (modelsRes.data ?? []) as MeasurementModelOption[]) {
-    modelsById.set(model.id, model);
-  }
-
-  const rows = (measurementsRes.data ?? []) as unknown as CustomerMeasurementRecord[];
+  const rows = (measurementsRes.data ?? []) as CustomerMeasurementRecord[];
 
   return rows.map((row) => {
     const customer = customersById.get(row.customer_id);
