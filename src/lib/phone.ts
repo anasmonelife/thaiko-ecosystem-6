@@ -1,6 +1,7 @@
 // Staff sign in with a mobile number. Supabase Auth needs an email, so each staff
 // account gets a fixed login address derived from the number; it never receives mail.
 const STAFF_LOGIN_DOMAIN = "staff.thaiko.local";
+const CUSTOMER_LOGIN_DOMAIN = "customer.thaiko.local";
 
 /** Returns the 10-digit Indian mobile number, or null when the input is not one. */
 export function normalizeMobile(input: string): string | null {
@@ -14,7 +15,11 @@ export function mobileToLoginEmail(mobile: string): string {
   return `${mobile}@${STAFF_LOGIN_DOMAIN}`;
 }
 
-/** Turns what a person typed on the sign-in screen into the address Supabase Auth knows. */
+export function customerMobileToLoginEmail(mobile: string): string {
+  return `${mobile}@${CUSTOMER_LOGIN_DOMAIN}`;
+}
+
+/** Turns what a person typed on the staff sign-in screen into the address Supabase Auth knows. */
 export function loginIdentifierToEmail(input: string): string | null {
   const value = input.trim();
   if (value.includes("@")) return value.toLowerCase();
