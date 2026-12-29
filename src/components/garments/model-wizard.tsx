@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Save, Send, Undo2, UploadCloud } from "lu
 import { useEffect, useMemo, useState } from "react";
 
 
-import { toast } from "sonner";
+import { toast } from "sonner"; 
 
 import { BasicInformationStep } from "@/components/garments/basic-information-step";
 import { DesignDevelopmentStep } from "@/components/garments/design-development-step";
