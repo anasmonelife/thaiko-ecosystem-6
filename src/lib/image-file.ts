@@ -39,3 +39,18 @@ export async function uploadGarmentImage(file: File): Promise<string> {
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
   return data.publicUrl;
 }
+export async function uploadProductImage(file: File): Promise<string> {
+  const blob = await compressToJpegBlob(file);
+  const day = new Date().toISOString().slice(0, 10);
+  const path = `products/${day}/${crypto.randomUUID()}.jpg`;
+
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+    contentType: "image/jpeg",
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
