@@ -324,6 +324,22 @@ export function CuttingPreviewPanel({
           </div>
         </div>
       </div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <Label htmlFor="cut-preview-rulers">
+              {bi("സ്കെയിൽ റൂളർ കാണിക്കുക", "Rulers")}
+            </Label>
+            <Switch id="cut-preview-rulers" checked={showRulers} onCheckedChange={setShowRulers} />
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <Label htmlFor="cut-preview-point-scales">
+              {bi("പോയിന്റ് അളവുകൾ കാണിക്കുക", "Point Measurements")}
+            </Label>
+            <Switch
+              id="cut-preview-point-scales"
+              checked={showPointScales}
+              onCheckedChange={setShowPointScales}
+            />
+          </div>
 
       {result.issues.length > 0 ? (
         <ul className="space-y-2" aria-label={bi("കണക്കുകൂട്ടൽ സന്ദേശങ്ങൾ", "Calculation messages")}>
