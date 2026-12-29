@@ -27,7 +27,8 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const NAV: {
-  to: "/dashboard" | "/models" | "/categories" | "/staff" | "/locations";
+  to: "/dashboard" | "/models" | "/categories" | "/customers" | "/staff" | "/locations";
+
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
