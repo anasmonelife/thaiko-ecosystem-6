@@ -175,7 +175,7 @@ void Promise.all([
       );
       return;
     }
-     if (!cuttingReadOnly) {
+        if (!cuttingReadOnly) {
       const version = next.publishedVersion ?? 0;
       const cutRes = await saveSmartCutting(next.id, version, patternPieces, cuttingSettings);
       if (!cutRes.ok) {
@@ -189,12 +189,6 @@ void Promise.all([
         return;
       }
       const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
-
-
-        return;
-      }
-     
-      const rulesRes = await saveDraftingRules(next.id, version, draftingRules);
       if (!rulesRes.ok) {
         setSaving(false);
         toast.error(
@@ -206,6 +200,7 @@ void Promise.all([
         return;
       }
     }
+
     setSaving(false);
     setDirty(false);
     toast.success(message);
