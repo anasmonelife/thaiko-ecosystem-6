@@ -1,6 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, MapPin, Shirt, Tags, UserRound, Users } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Ruler,
+  Shirt,
+  Tags,
+  UserRound,
+  Users,
+} from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -8,7 +17,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { canManageGarmentModels, canViewGarmentModels } from "@/lib/garment-models";
 import { resetGarmentModels } from "@/lib/garment-store";
 import { meQuery } from "@/lib/queries";
-import { canManageCustomers, isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
+import {
+  canManageCustomers,
+  canRecordMeasurements,
+  isAdminRole,
+  primaryRole,
+  ROLE_LABELS,
+  type AppRole,
+} from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -24,23 +40,33 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const NAV: {
-  to: "/dashboard" | "/models" | "/categories" | "/customers" | "/staff" | "/locations";
-
+  to:
+    | "/dashboard"
+    | "/models"
+    | "/customers"
+    | "/measurements"
+    | "/categories"
+    | "/staff"
+    | "/locations";
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
   visibleTo: (roles: readonly AppRole[]) => boolean;
 }[] = [
   { to: "/dashboard", icon: LayoutDashboard, ml: "ഡാഷ്ബോർഡ്", en: "Dashboard", visibleTo: () => true },
-
-    { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canViewGarmentModels },
-{ to: "/customers", icon: UserRound, ml: "ഉപഭോക്താക്കൾ", en: "Customers", visibleTo: canManageCustomers },
-
+  { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canViewGarmentModels },
+  { to: "/customers", icon: UserRound, ml: "ഉപഭോക്താക്കൾ", en: "Customers", visibleTo: canManageCustomers },
+  {
+    to: "/measurements",
+    icon: Ruler,
+    ml: "അളവുകൾ",
+    en: "Measurements",
+    visibleTo: canRecordMeasurements,
+  },
   { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
   { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
 ];
-
 
 function AuthenticatedLayout() {
   const { me } = Route.useRouteContext();
