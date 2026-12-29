@@ -10,6 +10,32 @@ import {
   getCustomerSessionToken,
 } from "./customer-auth.server";
 
+export interface PublicPanchayathOption {
+  id: string;
+  name: string;
+  district: string;
+  wardCount: number;
+}
+
+export const listPublicPanchayaths = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PublicPanchayathOption[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("panchayaths")
+      .select("id, name, district, ward_count")
+      .order("name", { ascending: true })
+      .limit(500);
+
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      district: row.district,
+      wardCount: row.ward_count,
+    }));
+  },
+);
+
 export interface CustomerAuthResult {
   ok: boolean;
   error?: string;
