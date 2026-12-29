@@ -39,6 +39,7 @@ import { bi } from "@/lib/bilingual";
 import {
   FABRIC_LAYERS,
   FABRIC_STRETCHES,
+  DIAGRAM_SILHOUETTES,
   FIT_TYPES,
   FOLD_REQUIREMENTS,
   GRAINLINES,
@@ -624,6 +625,34 @@ export function SmartCuttingStep({
                     </SelectContent>
                   </Select>
                 </Field>
+                <Field label={bi("ഡയഗ്രം ആകൃതി", "Diagram Silhouette")} htmlFor="piece-silhouette">
+                  <Select
+                    value={editing.piece.diagramConfig.silhouette ?? "auto"}
+                    onValueChange={(value) =>
+                      setEditing({
+                        ...editing,
+                        piece: {
+                          ...editing.piece,
+                          diagramConfig: {
+                            ...editing.piece.diagramConfig,
+                            silhouette: value as (typeof DIAGRAM_SILHOUETTES)[number]["id"],
+                          },
+                        },
+                      })
+                    }
+                  >
+                    <SelectTrigger id="piece-silhouette" className="h-10">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DIAGRAM_SILHOUETTES.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.ml} · {option.en}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
                 <Field label={bi("സീം അലവൻസ്", "Seam Allowance")} htmlFor="piece-seam">
                   <Input
                     id="piece-seam"
@@ -656,6 +685,42 @@ export function SmartCuttingStep({
                     }
                   />
                 </Field>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                  <Label htmlFor="piece-show-notches">{bi("നോട്ട്ചുകൾ കാണിക്കുക", "Show notches")}</Label>
+                  <Switch
+                    id="piece-show-notches"
+                    checked={editing.piece.diagramConfig.showNotches ?? true}
+                    onCheckedChange={(showNotches) =>
+                      setEditing({
+                        ...editing,
+                        piece: {
+                          ...editing.piece,
+                          diagramConfig: { ...editing.piece.diagramConfig, showNotches },
+                        },
+                      })
+                    }
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                  <Label htmlFor="piece-show-allowances">
+                    {bi("അലവൻസ് ലേബലുകൾ കാണിക്കുക", "Show allowance labels")}
+                  </Label>
+                  <Switch
+                    id="piece-show-allowances"
+                    checked={editing.piece.diagramConfig.showAllowances ?? true}
+                    onCheckedChange={(showAllowances) =>
+                      setEditing({
+                        ...editing,
+                        piece: {
+                          ...editing.piece,
+                          diagramConfig: { ...editing.piece.diagramConfig, showAllowances },
+                        },
+                      })
+                    }
+                  />
+                </div>
               </div>
               <Field label={bi("കുറിപ്പുകൾ", "Notes")} htmlFor="piece-notes">
                 <Textarea

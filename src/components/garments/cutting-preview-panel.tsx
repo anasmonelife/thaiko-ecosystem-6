@@ -22,6 +22,7 @@ import {
   FOLD_REQUIREMENTS,
   type AllowanceUnit,
   type CuttingSettings,
+  type PatternDiagramConfig,
   type DraftingRule,
   type PatternPiece,
 } from "@/lib/cutting/types";
@@ -64,8 +65,13 @@ function formatDimension(value: number | null, unit: AllowanceUnit): string {
   return value === null ? "—" : `${formatCalculatedValue(value)} ${unit}`;
 }
 
-function downloadPieceSvg(piece: CalculatedPiece, showGrid: boolean, includeDimensions: boolean) {
-  const svg = generatePieceSvg(piece, { showGrid, includeDimensions });
+function downloadPieceSvg(
+  piece: CalculatedPiece,
+  showGrid: boolean,
+  includeDimensions: boolean,
+  diagramConfig: PatternDiagramConfig,
+) {
+  const svg = generatePieceSvg(piece, { showGrid, includeDimensions, diagramConfig });
   const blobUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
   const link = document.createElement("a");
   const safeCode = piece.code.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "pattern-piece";
@@ -364,9 +370,21 @@ export function CuttingPreviewPanel({
           <h4 className="mb-2 font-semibold text-foreground">
             {bi("SVG ഡയഗ്രങ്ങൾ", "SVG Diagrams")}
           </h4>
+          <p className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
+            {bi(
+              "ഈ ആകൃതികൾ അളവുകളെ അടിസ്ഥാനമാക്കിയുള്ള ദൃശ്യ ഗൈഡുകളാണ്; പ്രൊഡക്ഷൻ കട്ടിംഗിന് മുമ്പ് പാറ്റേൺ വിദഗ്ധൻ സാമ്പിൾ തുണിയിൽ പരിശോധിക്കണം.",
+              "These proportion-based shapes are visual guides, not production-validated patterns. A pattern expert must check fit on sample fabric before production cutting.",
+            )}
+          </p>
           <div className="grid gap-4 md:grid-cols-2">
             {result.pieces.map((calculatedPiece) => {
-              const svg = generatePieceSvg(calculatedPiece, { showGrid, includeDimensions });
+              const diagramConfig =
+                pieces.find((piece) => piece.id === calculatedPiece.pieceId)?.diagramConfig ?? {};
+              const svg = generatePieceSvg(calculatedPiece, {
+                showGrid,
+                includeDimensions,
+                diagramConfig,
+              });
               const previewUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
               return (
                 <article key={calculatedPiece.pieceId} className="min-w-0 rounded-xl border bg-background p-3">
@@ -383,7 +401,9 @@ export function CuttingPreviewPanel({
                       variant="outline"
                       className="shrink-0"
                       aria-label={bi("SVG ഡൗൺലോഡ് ചെയ്യുക", `Download SVG for ${calculatedPiece.code}`)}
-                      onClick={() => downloadPieceSvg(calculatedPiece, showGrid, includeDimensions)}
+                      onClick={() =>
+                        downloadPieceSvg(calculatedPiece, showGrid, includeDimensions, diagramConfig)
+                      }
                     >
                       <Download className="size-4" /> {bi("ഡൗൺലോഡ്", "Download SVG")}
                     </Button>

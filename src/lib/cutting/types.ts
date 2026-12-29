@@ -18,6 +18,22 @@ export const PIECE_TYPES = [
 
 export type PieceType = (typeof PIECE_TYPES)[number]["id"];
 
+export const DIAGRAM_SILHOUETTES = [
+  { id: "auto", ml: "പീസ് തരം അനുസരിച്ച്", en: "Auto by piece type" },
+  { id: "rectangle", ml: "ചതുരാകൃതി", en: "Rectangle" },
+  { id: "bodice", ml: "ബോഡി", en: "Bodice" },
+  { id: "sleeve", ml: "കൈ", en: "Sleeve" },
+  { id: "bottom", ml: "ബോട്ടം / പാന്റ്സ്", en: "Bottom / Trousers" },
+] as const;
+
+export type DiagramSilhouette = (typeof DIAGRAM_SILHOUETTES)[number]["id"];
+
+export interface PatternDiagramConfig {
+  silhouette?: DiagramSilhouette;
+  showNotches?: boolean;
+  showAllowances?: boolean;
+}
+
 export const FABRIC_LAYERS = [
   { id: "single", ml: "ഒറ്റ പാളി", en: "Single layer" },
   { id: "double", ml: "ഇരട്ട പാളി", en: "Double layer" },
@@ -78,8 +94,8 @@ export interface PatternPiece {
   allowanceUnit: AllowanceUnit;
   /** Reserved for Phase 2 drafting rule reference. */
   draftingRuleRef?: string;
-  /** Reserved for Phase 4 SVG diagram configuration. */
-  diagramConfig: Record<string, unknown>;
+  /** Visual outline and marking options for the SVG preview. */
+  diagramConfig: PatternDiagramConfig;
   notes: string;
   sortOrder: number;
 }

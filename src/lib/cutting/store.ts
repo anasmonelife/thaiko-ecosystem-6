@@ -10,6 +10,8 @@ import {
   type FitType,
   type FoldRequirement,
   type Grainline,
+  type DiagramSilhouette,
+  type PatternDiagramConfig,
   type PatternPiece,
   type PieceType,
 } from "./types";
@@ -80,6 +82,28 @@ function toJsonObject(value: object): NonNullable<Json> {
     if (child !== undefined) result[key] = toJsonValue(child);
   }
   return result;
+}
+
+function rowToDiagramConfig(value: Json): PatternDiagramConfig {
+  const stored = jsonObject(value);
+  if (!stored) return {};
+
+  const config: PatternDiagramConfig = {};
+  const silhouette = stored["silhouette"];
+  if (
+    silhouette === "auto" ||
+    silhouette === "rectangle" ||
+    silhouette === "bodice" ||
+    silhouette === "sleeve" ||
+    silhouette === "bottom"
+  ) {
+    config.silhouette = silhouette as DiagramSilhouette;
+  }
+  const showNotches = stored["showNotches"];
+  if (typeof showNotches === "boolean") config.showNotches = showNotches;
+  const showAllowances = stored["showAllowances"];
+  if (typeof showAllowances === "boolean") config.showAllowances = showAllowances;
+  return config;
 }
 
 function toJsonValue(value: unknown): Json {
@@ -197,7 +221,7 @@ function rowToPiece(row: PieceRow): PatternPiece {
     seamAllowance: Number(row.seam_allowance),
     hemAllowance: Number(row.hem_allowance),
     allowanceUnit: row.allowance_unit as AllowanceUnit,
-    diagramConfig: jsonObject(row.diagram_config) ?? {},
+    diagramConfig: rowToDiagramConfig(row.diagram_config),
     notes: row.notes ?? "",
     sortOrder: row.sort_order,
   };
