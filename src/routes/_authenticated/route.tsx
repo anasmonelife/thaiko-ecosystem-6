@@ -68,6 +68,14 @@ const NAV: {
   { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
   { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
+    {
+    to: "/products",
+    icon: ShoppingBag,
+    ml: "ഉൽപ്പന്നങ്ങൾ",
+    en: "Products",
+    visibleTo: canManageProducts,
+  },
+
 ];
 
 function AuthenticatedLayout() {
