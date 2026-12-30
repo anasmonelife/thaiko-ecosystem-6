@@ -161,15 +161,16 @@ export interface StitchingBookingView {
   fabricDetails: string | null;
   requirements: string | null;
   collectionMethod: string | null;
-  collectionPointSnapshot: Record<string, unknown> | null;
-  pickupAddressSnapshot: Record<string, unknown> | null;
+   collectionPointSnapshot: StitchingJsonObject | null;
+  pickupAddressSnapshot: StitchingJsonObject | null;
   customerNotes: string | null;
   status: string;
   stitchingPrice: number;
   collectionCharge: number;
   additionalCharges: number;
   totalAmount: number;
-  pricingSnapshot: Record<string, unknown> | null;
+  pricingSnapshot: StitchingJsonObject | null;
+
   createdAt: string;
   updatedAt: string;
 }
