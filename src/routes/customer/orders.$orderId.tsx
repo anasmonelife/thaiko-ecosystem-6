@@ -15,8 +15,7 @@ import { formatINR } from "@/lib/products/types";
 const STATUS_LABELS: Record<string, string> = {
   placed: "ലഭിച്ചു (Placed)",
   confirmed: "സ്ഥിരീകരിച്ചു (Confirmed)",
-  processing: "തയ്യാറാക്കുന്നു (Processing)",
-
+  in_progress: "തയ്യാറാക്കുന്നു (In Progress)",
   ready: "തയ്യാറായി (Ready)",
   delivered: "വിതരണം ചെയ്തു (Delivered)",
   cancelled: "റദ്ദാക്കി (Cancelled)",
