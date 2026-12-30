@@ -281,6 +281,7 @@ export const listStaffStitchingBookings = createServerFn({ method: "GET" })
   });
 
 /** Staff/Admin updates booking status and appends history */
+/** Staff/Admin updates booking status and appends history */
 export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => updateStitchingStatusSchema.parse(input))
@@ -297,14 +298,37 @@ export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
 
     if (!current) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
 
-    const { error: updateError } = await supabaseAdmin
+    if (current.status === data.status) {
+      return {
+        ok: false,
+        error: "ഇതേ സ്റ്റാറ്റസിലാണ് ബുക്കിംഗ് (Booking is already in this status)",
+      };
+    }
+
+    if (!canTransitionStitchingStatus(current.status, data.status)) {
+      return {
+        ok: false,
+        error: `ഈ സ്റ്റാറ്റസ് മാറ്റം അനുവദനീയമല്ല: ${current.status} → ${data.status} (Invalid status transition)`,
+      };
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
       .from("stitching_bookings")
       .update({ status: data.status })
-      .eq("id", data.bookingId);
+      .eq("id", data.bookingId)
+      .eq("status", current.status)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല" };
+    if (!updated) {
+      return {
+        ok: false,
+        error: "ബുക്കിംഗ് സ്റ്റാറ്റസ് ഇതിനകം മാറിയിരിക്കുന്നു; വീണ്ടും ശ്രമിക്കുക (Status changed concurrently, please refresh)",
+      };
+    }
 
-      const { error: historyError } = await supabaseAdmin
+    const { error: historyError } = await supabaseAdmin
       .from("stitching_booking_status_history" as never)
       .insert({
         booking_id: data.bookingId,
@@ -314,7 +338,97 @@ export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
         note: data.note ?? null,
       } as never);
 
-       if (historyError) {
+    if (historyError) {
+      return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
+    }
+
+    return { ok: true };
+  });
+
+/** Staff/Admin records physical fabric receipt (once per booking) */
+export const recordFabricReceipt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => recordFabricReceiptSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!current) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+
+    const { data: existingReceipt } = await supabaseAdmin
+      .from("stitching_fabric_receipts")
+      .select("id")
+      .eq("booking_id", data.bookingId)
+      .maybeSingle();
+
+    if (existingReceipt) {
+      return {
+        ok: false,
+        error: "ഈ ബുക്കിംഗിന് തുണി രസീത് ഇതിനകം രേഖപ്പെടുത്തിയിട്ടുണ്ട് (Fabric receipt already recorded for this booking)",
+      };
+    }
+
+    if (!canTransitionStitchingStatus(current.status, "fabric_received")) {
+      return {
+        ok: false,
+        error: `ഈ സ്റ്റാറ്റസിൽ (${current.status}) തുണി രസീത് രേഖപ്പെടുത്താനാകില്ല (Cannot record fabric receipt in current status)`,
+      };
+    }
+
+    const { error: receiptError } = await supabaseAdmin
+      .from("stitching_fabric_receipts" as never)
+      .insert({
+        booking_id: data.bookingId,
+        received_via: data.receivedVia,
+        collection_point_id: data.collectionPointId ?? null,
+        fabric_condition: data.fabricCondition,
+        measured_length_m: data.measuredLengthM ?? null,
+        color_notes: data.colorNotes ?? null,
+        condition_notes: data.conditionNotes ?? null,
+        received_by: context.userId,
+        received_at: new Date().toISOString(),
+      } as never);
+
+    if (receiptError) {
+      if ((receiptError as { code?: string }).code === "23505") {
+        return {
+          ok: false,
+          error: "ഈ ബുക്കിംഗിന് തുണി രസീത് ഇതിനകം രേഖപ്പെടുത്തിയിട്ടുണ്ട് (Fabric receipt already recorded for this booking)",
+        };
+      }
+      return { ok: false, error: "തുണി രസീത് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
+    }
+
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({ status: "fabric_received" })
+      .eq("id", data.bookingId)
+      .eq("status", current.status)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updated) {
+      return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല (Could not update status)" };
+    }
+
+    const { error: historyError } = await supabaseAdmin
+      .from("stitching_booking_status_history" as never)
+      .insert({
+        booking_id: data.bookingId,
+        from_status: current.status,
+        to_status: "fabric_received",
+        changed_by_staff_id: context.userId,
+        note: `Fabric received (${data.fabricCondition})`,
+      } as never);
+
+    if (historyError) {
       return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
     }
 
