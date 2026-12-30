@@ -109,9 +109,6 @@ function CustomerHomeStarter() {
       കാർട്ട് (Cart)
     </Link>
   </Button>
-  <Button asChild variant="outline" size="sm">
-    <Link to="/customer/orders">എന്റെ ഓർഡറുകൾ (My Orders)</Link>
-  </Button>
 </div>
 
         </CardContent>

@@ -218,10 +218,7 @@ function CustomerCartPage() {
       idempotencyKeyRef.current = null;
       setItems([]);
       toast.success(`ഓർഡർ നൽകി (${result.orderNumber || "Order placed"})`);
-      await navigate({
-        to: "/customer/orders/$orderId",
-        params: { orderId: result.orderId },
-      });
+      await navigate({ to: "/customer" });
     } catch {
       toast.error("ഓർഡർ നൽകുന്നതിനിടെ പിശക് (Order submission failed). Please retry safely.");
     } finally {

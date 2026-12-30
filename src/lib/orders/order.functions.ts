@@ -96,7 +96,7 @@ export const placeCustomerOrder = createServerFn({ method: "POST" })
       stitching_required: item.stitchingRequired,
     }));
 
-    const { data: orderId, error } = await supabaseAdmin.rpc("place_customer_order", {
+    const rpcArgs = {
       _customer_id: customerId,
       _items: rpcItems,
       _delivery_name: data.deliveryName,
@@ -106,7 +106,12 @@ export const placeCustomerOrder = createServerFn({ method: "POST" })
       _delivery_address: data.deliveryAddress,
       _notes: data.notes ?? null,
       _idempotency_key: data.idempotencyKey ?? null,
-    });
+    };
+    // The generated RPC type marks nullable PostgreSQL parameters as non-null.
+    const { data: orderId, error } = await supabaseAdmin.rpc(
+      "place_customer_order",
+      rpcArgs as never,
+    );
 
     if (error) {
       const msg = error.message ?? "";
