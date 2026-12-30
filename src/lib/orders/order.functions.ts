@@ -360,12 +360,16 @@ export const updateStaffOrderStatus = createServerFn({ method: "POST" })
       return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
+       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: updated, error } = await supabaseAdmin
       .from("orders")
       .update({ status: data.status })
-      .eq("id", data.orderId);
+      .eq("id", data.orderId)
+      .select("id")
+      .maybeSingle();
 
     if (error) return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല" };
+    if (!updated) return { ok: false, error: "ഓർഡർ കണ്ടെത്താനായില്ല (Order not found)" };
     return { ok: true };
+
   });
