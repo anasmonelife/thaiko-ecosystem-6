@@ -1,0 +1,431 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { normalizeMobile } from "@/lib/phone";
+import { canManageStitching, type AppRole } from "@/lib/roles";
+import {
+  createStitchingBookingSchema,
+  recordFabricReceiptSchema,
+  updateStitchingStatusSchema,
+  upsertPricingSchema,
+  type CollectionPointView,
+  type StitchingBookingView,
+  type StitchingPricingView,
+} from "@/lib/stitching/types";
+
+const BOOKING_SELECT =
+  "id, booking_number, booking_type, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, created_at, updated_at";
+
+async function resolveCustomerId(): Promise<string | null> {
+  const { getCustomerSessionToken, sha256 } = await import("@/lib/customer-auth.server");
+  const rawToken = getCustomerSessionToken();
+  if (!rawToken) return null;
+  const tokenHash = await sha256(rawToken);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: session } = await supabaseAdmin
+    .from("customer_sessions")
+    .select("customer_id, expires_at")
+    .eq("token_hash", tokenHash)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  return session?.customer_id ?? null;
+}
+
+async function assertStaffStitchingAccess(
+  supabase: { from: (t: "user_roles") => unknown },
+  userId: string,
+): Promise<boolean> {
+  const client = supabase as {
+    from: (t: "user_roles") => {
+      select: (c: string) => { eq: (col: string, val: string) => Promise<{ data: Array<{ role: string }> | null }> };
+    };
+  };
+  const { data: roleRows } = await client.from("user_roles").select("role").eq("user_id", userId);
+  const roles = (roleRows ?? []).map((r) => r.role as AppRole);
+  return canManageStitching(roles);
+}
+
+function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
+  return {
+    id: String(row["id"]),
+    bookingNumber: String(row["booking_number"]),
+    bookingType: String(row["booking_type"]),
+    modelId: String(row["model_id"]),
+    modelVersion: Number(row["model_version"]),
+    measurementId: row["measurement_id"] ? String(row["measurement_id"]) : null,
+    quantity: Number(row["quantity"] ?? 1),
+    fabricDetails: row["fabric_details"] ? String(row["fabric_details"]) : null,
+    requirements: row["requirements"] ? String(row["requirements"]) : null,
+    collectionMethod: row["collection_method"] ? String(row["collection_method"]) : null,
+    collectionPointSnapshot: (row["collection_point_snapshot"] as Record<string, unknown> | null) ?? null,
+    pickupAddressSnapshot: (row["pickup_address_snapshot"] as Record<string, unknown> | null) ?? null,
+    customerNotes: row["customer_notes"] ? String(row["customer_notes"]) : null,
+    status: String(row["status"]),
+    stitchingPrice: Number(row["stitching_price"] ?? 0),
+    collectionCharge: Number(row["collection_charge"] ?? 0),
+    additionalCharges: Number(row["additional_charges"] ?? 0),
+    totalAmount: Number(row["total_amount"] ?? 0),
+    pricingSnapshot: (row["pricing_snapshot"] as Record<string, unknown> | null) ?? null,
+    createdAt: String(row["created_at"]),
+    updatedAt: String(row["updated_at"]),
+  };
+}
+
+function mapRpcError(message: string): string {
+  if (message.includes("MODEL_UNAVAILABLE")) {
+    return "തിരഞ്ഞെടുത്ത മോഡൽ ലഭ്യമല്ല (Selected model is unavailable)";
+  }
+  if (message.includes("MODEL_VERSION_MISMATCH")) {
+    return "മോഡൽ പതിപ്പ് പുതുക്കിയിട്ടുണ്ട്, വീണ്ടും തിരഞ്ഞെടുക്കുക (Model version changed)";
+  }
+  if (message.includes("MEASUREMENT_REQUIRED")) {
+    return "അംഗീകൃത അളവ് തിരഞ്ഞെടുക്കുക (Approved measurement required)";
+  }
+  if (message.includes("MEASUREMENT_NOT_FOUND")) {
+    return "അളവ് കണ്ടെത്താനായില്ല (Measurement not found)";
+  }
+  if (message.includes("MEASUREMENT_NOT_APPROVED")) {
+    return "അംഗീകരിച്ച (locked) അളവ് മാത്രമേ ഉപയോഗിക്കാനാകൂ (Measurement must be approved)";
+  }
+  if (message.includes("MEASUREMENT_MODEL_MISMATCH")) {
+    return "തിരഞ്ഞെടുത്ത അളവ് ഈ മോഡലിന്റേതല്ല (Measurement does not match model)";
+  }
+  if (message.includes("COLLECTION_POINT_REQUIRED") || message.includes("COLLECTION_POINT_UNAVAILABLE")) {
+    return "സാധുവായ കളക്ഷൻ പോയിന്റ് തിരഞ്ഞെടുക്കുക (Collection point unavailable)";
+  }
+  if (message.includes("PICKUP_ADDRESS_REQUIRED")) {
+    return "സാധുവായ പിക്കപ്പ് വിലാസം നൽകുക (Pickup address required)";
+  }
+  if (message.includes("PRICING_NOT_CONFIGURED")) {
+    return "ഈ മോഡലിന് തയ്യൽ നിരക്ക് ഇതുവരെ നിശ്ചയിച്ചിട്ടില്ല (Stitching price not configured)";
+  }
+  if (message.includes("COLLECTION_PRICING_NOT_CONFIGURED")) {
+    return "ഈ കളക്ഷൻ രീതിയുടെ നിരക്ക് നിശ്ചയിച്ചിട്ടില്ല (Collection charge not configured)";
+  }
+  return "ബുക്കിംഗ് നൽകാൻ കഴിഞ്ഞില്ല (Could not create booking)";
+}
+
+/** Public list of active Thaiko collection points */
+export const listPublicCollectionPoints = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: boolean; points: CollectionPointView[] }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("thaiko_collection_points" as never)
+      .select("id, name_ml, name_en, panchayath_id, ward_number, address, contact_phone, opening_hours")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+
+    if (error || !data) return { ok: false, points: [] };
+    return {
+      ok: true,
+      points: (data as Array<Record<string, unknown>>).map((row) => ({
+        id: String(row["id"]),
+        nameMl: String(row["name_ml"]),
+        nameEn: String(row["name_en"]),
+        panchayathId: row["panchayath_id"] ? String(row["panchayath_id"]) : null,
+        wardNumber: row["ward_number"] != null ? Number(row["ward_number"]) : null,
+        address: String(row["address"]),
+        contactPhone: row["contact_phone"] ? String(row["contact_phone"]) : null,
+        openingHours: row["opening_hours"] ? String(row["opening_hours"]) : null,
+      })),
+    };
+  },
+);
+
+/** Customer creates an independent stitching booking (booking_type = 'customer_fabric') */
+export const createStitchingBooking = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => createStitchingBookingSchema.parse(input))
+  .handler(async ({ data }): Promise<{ ok: boolean; bookingId?: string; bookingNumber?: string; error?: string }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return { ok: false, error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)" };
+    }
+
+    let pickupSnapshot: Record<string, unknown> | null = null;
+    if (data.collectionMethod !== "collection_point" && data.pickupAddress) {
+      const normalized = normalizeMobile(data.pickupAddress.phone);
+      if (!normalized) {
+        return { ok: false, error: "സാധുവായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (Invalid mobile number)" };
+      }
+      pickupSnapshot = {
+        name: data.pickupAddress.name,
+        phone: normalized,
+        panchayath_id: data.pickupAddress.panchayathId ?? null,
+        ward_number: data.pickupAddress.wardNumber ?? null,
+        address: data.pickupAddress.address,
+      };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rpcArgs = {
+      _customer_id: customerId,
+      _model_id: data.modelId,
+      _model_version: data.modelVersion,
+      _measurement_id: data.measurementId,
+      _quantity: data.quantity,
+      _fabric_details: data.fabricDetails ?? null,
+      _requirements: data.requirements ?? null,
+      _collection_method: data.collectionMethod,
+      _collection_point_id: data.collectionMethod === "collection_point" ? (data.collectionPointId ?? null) : null,
+      _pickup_address: pickupSnapshot,
+      _customer_notes: data.customerNotes ?? null,
+      _idempotency_key: data.idempotencyKey,
+    };
+
+    const { data: bookingId, error } = await supabaseAdmin.rpc(
+      "create_stitching_booking" as never,
+      rpcArgs as never,
+    );
+
+    if (error || !bookingId) {
+      return { ok: false, error: mapRpcError(error?.message ?? "") };
+    }
+
+    const { data: bookingRow } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("booking_number")
+      .eq("id", String(bookingId))
+      .single();
+
+    return {
+      ok: true,
+      bookingId: String(bookingId),
+      bookingNumber: bookingRow?.booking_number ?? "",
+    };
+  });
+
+/** Customer lists only their own independent stitching bookings */
+export const listCustomerStitchingBookings = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return { ok: false, bookings: [], error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(BOOKING_SELECT)
+      .eq("customer_id", customerId)
+      .eq("booking_type", "customer_fabric")
+      .order("created_at", { ascending: false });
+
+    if (error) return { ok: false, bookings: [], error: "ബുക്കിംഗുകൾ ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല" };
+    return {
+      ok: true,
+      bookings: (data ?? []).map((row) => mapBookingRow(row as unknown as Record<string, unknown>)),
+    };
+  },
+);
+
+/** Customer views a single booking (strictly owned by customerId) */
+export const getCustomerStitchingBooking = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ bookingId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }): Promise<{ ok: boolean; booking?: StitchingBookingView; error?: string }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return { ok: false, error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(BOOKING_SELECT)
+      .eq("id", data.bookingId)
+      .eq("customer_id", customerId)
+      .maybeSingle();
+
+    if (error || !row) {
+      return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    }
+    return { ok: true, booking: mapBookingRow(row as unknown as Record<string, unknown>) };
+  });
+
+/** Staff/Admin list all stitching bookings */
+export const listStaffStitchingBookings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, bookings: [], error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(BOOKING_SELECT)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error) return { ok: false, bookings: [], error: "ബുക്കിംഗുകൾ ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല" };
+    return {
+      ok: true,
+      bookings: (data ?? []).map((row) => mapBookingRow(row as unknown as Record<string, unknown>)),
+    };
+  });
+
+/** Staff/Admin updates booking status and appends history */
+export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => updateStitchingStatusSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!current) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+
+    const { error: updateError } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({ status: data.status })
+      .eq("id", data.bookingId);
+
+    if (updateError) return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല" };
+
+    await supabaseAdmin.from("stitching_booking_status_history" as never).insert({
+      booking_id: data.bookingId,
+      from_status: current.status,
+      to_status: data.status,
+      changed_by_staff_id: context.userId,
+      note: data.note ?? null,
+    } as never);
+
+    return { ok: true };
+  });
+
+/** Staff/Admin records physical fabric receipt */
+export const recordFabricReceipt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => recordFabricReceiptSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!current) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+
+    const { error: receiptError } = await supabaseAdmin
+      .from("stitching_fabric_receipts" as never)
+      .upsert(
+        {
+          booking_id: data.bookingId,
+          received_via: data.receivedVia,
+          collection_point_id: data.collectionPointId ?? null,
+          fabric_condition: data.fabricCondition,
+          measured_length_m: data.measuredLengthM ?? null,
+          color_notes: data.colorNotes ?? null,
+          condition_notes: data.conditionNotes ?? null,
+          received_by: context.userId,
+          received_at: new Date().toISOString(),
+        } as never,
+        { onConflict: "booking_id" },
+      );
+
+    if (receiptError) return { ok: false, error: "തുണി രസീത് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
+
+    await supabaseAdmin
+      .from("stitching_bookings")
+      .update({ status: "fabric_received" })
+      .eq("id", data.bookingId);
+
+    await supabaseAdmin.from("stitching_booking_status_history" as never).insert({
+      booking_id: data.bookingId,
+      from_status: current.status,
+      to_status: "fabric_received",
+      changed_by_staff_id: context.userId,
+      note: `Fabric received (${data.fabricCondition})`,
+    } as never);
+
+    return { ok: true };
+  });
+
+/** Admin list configurable stitching pricing rows */
+export const listStaffStitchingPricing = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: boolean; items: StitchingPricingView[]; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, items: [], error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("thaiko_stitching_pricing" as never)
+      .select("*")
+      .order("pricing_type", { ascending: true })
+      .order("effective_from", { ascending: false });
+
+    if (error) return { ok: false, items: [], error: "Pricing ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല" };
+    return {
+      ok: true,
+      items: (data as Array<Record<string, unknown>>).map((row) => ({
+        id: String(row["id"]),
+        pricingType: row["pricing_type"] as "model" | "category" | "collection",
+        modelId: row["model_id"] ? String(row["model_id"]) : null,
+        categoryId: row["category_id"] ? String(row["category_id"]) : null,
+        collectionMethod: (row["collection_method"] as StitchingPricingView["collectionMethod"]) ?? null,
+        baseStitchingPrice: row["base_stitching_price"] != null ? Number(row["base_stitching_price"]) : null,
+        collectionCharge: row["collection_charge"] != null ? Number(row["collection_charge"]) : null,
+        additionalCharge: Number(row["additional_charge"] ?? 0),
+        labelMl: row["label_ml"] ? String(row["label_ml"]) : null,
+        labelEn: row["label_en"] ? String(row["label_en"]) : null,
+        isActive: Boolean(row["is_active"]),
+        effectiveFrom: String(row["effective_from"]),
+        effectiveTo: row["effective_to"] ? String(row["effective_to"]) : null,
+        notes: row["notes"] ? String(row["notes"]) : null,
+      })),
+    };
+  });
+
+/** Admin create/update configurable stitching pricing row (existing booking snapshots stay unchanged) */
+export const upsertStaffStitchingPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => upsertPricingSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; id?: string; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const payload: Record<string, unknown> = {
+      pricing_type: data.pricingType,
+      model_id: data.pricingType === "model" ? (data.modelId ?? null) : null,
+      category_id: data.pricingType === "category" ? (data.categoryId ?? null) : null,
+      collection_method: data.pricingType === "collection" ? (data.collectionMethod ?? null) : null,
+      base_stitching_price: data.pricingType === "collection" ? null : (data.baseStitchingPrice ?? null),
+      collection_charge: data.pricingType === "collection" ? (data.collectionCharge ?? null) : null,
+      additional_charge: data.additionalCharge,
+      label_ml: data.labelMl ?? null,
+      label_en: data.labelEn ?? null,
+      is_active: data.isActive,
+      effective_from: data.effectiveFrom ?? new Date().toISOString(),
+      effective_to: data.effectiveTo ?? null,
+      notes: data.notes ?? null,
+    };
+
+    if (data.id) {
+      const { error } = await supabaseAdmin
+        .from("thaiko_stitching_pricing" as never)
+        .update(payload as never)
+        .eq("id", data.id);
+      if (error) return { ok: false, error: "Pricing അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
+      return { ok: true, id: data.id };
+    }
+
+    payload["created_by"] = context.userId;
+    const { data: inserted, error } = await supabaseAdmin
+      .from("thaiko_stitching_pricing" as never)
+      .insert(payload as never)
+      .select("id")
+      .single();
+
+    if (error || !inserted) return { ok: false, error: "Pricing ചേർക്കാൻ കഴിഞ്ഞില്ല" };
+    return { ok: true, id: String((inserted as Record<string, unknown>)["id"]) };
+  });
