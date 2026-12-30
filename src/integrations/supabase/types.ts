@@ -1129,60 +1129,237 @@ export type Database = {
           },
         ]
       }
-      stitching_instructions: {
+           stitching_booking_status_history: {
         Row: {
-          category_id: string
+          booking_id: string
+          changed_by_staff_id: string | null
           created_at: string
-          created_by: string | null
-          estimated_minutes: number | null
+          from_status: string | null
           id: string
-          instructions: string
-          is_active: boolean
-          sort_order: number
-          stage: string
-          title_en: string
-          title_ml: string
+          note: string | null
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          changed_by_staff_id?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_status: string
+        }
+        Update: {
+          booking_id?: string
+          changed_by_staff_id?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_booking_status_history_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "stitching_bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stitching_fabric_receipts: {
+        Row: {
+          booking_id: string
+          collection_point_id: string | null
+          color_notes: string | null
+          condition_notes: string | null
+          created_at: string
+          fabric_condition: string
+          id: string
+          measured_length_m: number | null
+          received_at: string
+          received_by: string | null
+          received_via: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          category_id: string
+          booking_id: string
+          collection_point_id?: string | null
+          color_notes?: string | null
+          condition_notes?: string | null
           created_at?: string
-          created_by?: string | null
-          estimated_minutes?: number | null
+          fabric_condition: string
           id?: string
-          instructions?: string
-          is_active?: boolean
-          sort_order?: number
-          stage?: string
-          title_en: string
-          title_ml: string
+          measured_length_m?: number | null
+          received_at?: string
+          received_by?: string | null
+          received_via: string
           updated_at?: string
         }
         Update: {
-          category_id?: string
+          booking_id?: string
+          collection_point_id?: string | null
+          color_notes?: string | null
+          condition_notes?: string | null
           created_at?: string
-          created_by?: string | null
-          estimated_minutes?: number | null
+          fabric_condition?: string
           id?: string
-          instructions?: string
-          is_active?: boolean
-          sort_order?: number
-          stage?: string
-          title_en?: string
-          title_ml?: string
+          measured_length_m?: number | null
+          received_at?: string
+          received_by?: string | null
+          received_via?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "stitching_instructions_category_id_fkey"
+            foreignKeyName: "stitching_fabric_receipts_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "stitching_bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_fabric_receipts_collection_point_id_fkey"
+            columns: ["collection_point_id"]
+            isOneToOne: false
+            referencedRelation: "thaiko_collection_points"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      thaiko_collection_points: {
+        Row: {
+          address: string
+          contact_phone: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          name_en: string
+          name_ml: string
+          opening_hours: string | null
+          panchayath_id: string | null
+          sort_order: number
+          updated_at: string
+          ward_number: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          contact_phone?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_en: string
+          name_ml: string
+          opening_hours?: string | null
+          panchayath_id?: string | null
+          sort_order?: number
+          updated_at?: string
+          ward_number?: number | null
+        }
+        Update: {
+          address?: string
+          contact_phone?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name_en?: string
+          name_ml?: string
+          opening_hours?: string | null
+          panchayath_id?: string | null
+          sort_order?: number
+          updated_at?: string
+          ward_number?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thaiko_collection_points_panchayath_id_fkey"
+            columns: ["panchayath_id"]
+            isOneToOne: false
+            referencedRelation: "panchayaths"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      thaiko_stitching_pricing: {
+        Row: {
+          additional_charge: number
+          base_stitching_price: number | null
+          category_id: string | null
+          collection_charge: number | null
+          collection_method: string | null
+          created_at: string
+          created_by: string | null
+          effective_from: string
+          effective_to: string | null
+          id: string
+          is_active: boolean
+          label_en: string | null
+          label_ml: string | null
+          model_id: string | null
+          notes: string | null
+          pricing_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          additional_charge?: number
+          base_stitching_price?: number | null
+          category_id?: string | null
+          collection_charge?: number | null
+          collection_method?: string | null
+          created_at?: string
+          created_by?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          is_active?: boolean
+          label_en?: string | null
+          label_ml?: string | null
+          model_id?: string | null
+          notes?: string | null
+          pricing_type: string
+          updated_at?: string
+        }
+        Update: {
+          additional_charge?: number
+          base_stitching_price?: number | null
+          category_id?: string | null
+          collection_charge?: number | null
+          collection_method?: string | null
+          created_at?: string
+          created_by?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          is_active?: boolean
+          label_en?: string | null
+          label_ml?: string | null
+          model_id?: string | null
+          notes?: string | null
+          pricing_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thaiko_stitching_pricing_category_id_fkey"
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "garment_categories"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "thaiko_stitching_pricing_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
         ]
       }
+
       user_roles: {
         Row: {
           created_at: string
