@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, LogOut } from "lucide-react";
+import { Loader2, LogOut, Scissors } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 
