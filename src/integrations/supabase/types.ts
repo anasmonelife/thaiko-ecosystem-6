@@ -1370,9 +1370,10 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "garment_models"
             referencedColumns: ["id"]
-          },
-        ]
+                  ]
+      }
       stitching_instructions: {
+
         Row: {
           category_id: string
           created_at: string
