@@ -334,6 +334,30 @@ function CustomerStorefrontHome() {
     };
   }, [catalogueFn]);
 
+
+  const categoryShowcase = useMemo<CategoryShowcaseItem[]>(() => {
+    const counts = new Map<string, number>();
+    const firstImages = new Map<string, string>();
+
+    for (const p of products) {
+      if (!p.categoryId) continue;
+      counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
+      if (!firstImages.has(p.categoryId)) {
+        const firstImg = p.images[0];
+        if (firstImg) firstImages.set(p.categoryId, firstImg);
+      }
+    }
+
+    return categories
+      .filter((cat) => (counts.get(cat.id) ?? 0) > 0)
+      .map((cat) => ({
+        category: cat,
+        imageUrl: firstImages.get(cat.id) ?? null,
+        productCount: counts.get(cat.id) ?? 0,
+      }));
+  }, [categories, products]);
+
+  
   const featuredProducts = useMemo(
     () => products.filter((p) => p.isFeatured).slice(0, 4),
     [products],
