@@ -8,7 +8,7 @@ import {
   Scissors,
   ShoppingBag,
   Trash2,
-} from "lucide-react";
+} from "lucide-react"; 
 import { toast } from "sonner";
 
 import { Brand } from "@/components/brand";
