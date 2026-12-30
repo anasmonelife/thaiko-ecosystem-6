@@ -347,15 +347,29 @@ export const recordFabricReceipt = createServerFn({ method: "POST" })
       .update({ status: "fabric_received" })
       .eq("id", data.bookingId);
 
-    await supabaseAdmin.from("stitching_booking_status_history" as never).insert({
-      booking_id: data.bookingId,
-      from_status: current.status,
-      to_status: "fabric_received",
-      changed_by_staff_id: context.userId,
-      note: `Fabric received (${data.fabricCondition})`,
-    } as never);
+      const { error: updateError } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({ status: "fabric_received" })
+      .eq("id", data.bookingId);
 
-    return { ok: true };
+    if (updateError) {
+      return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല (Could not update status)" };
+    }
+
+    const { error: historyError } = await supabaseAdmin
+      .from("stitching_booking_status_history" as never)
+      .insert({
+        booking_id: data.bookingId,
+        from_status: current.status,
+        to_status: "fabric_received",
+        changed_by_staff_id: context.userId,
+        note: `Fabric received (${data.fabricCondition})`,
+      } as never);
+
+    if (historyError) {
+      return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
+    }
+
   });
 
 /** Admin list configurable stitching pricing rows */
