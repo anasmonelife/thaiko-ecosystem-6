@@ -1029,6 +1029,20 @@ export type Database = {
           requirements: string | null
           status: string
           updated_at: string
+                    additional_charges: number
+          collection_charge: number
+          collection_method: string | null
+          collection_point_id: string | null
+          collection_point_snapshot: Json | null
+          customer_notes: string | null
+          fabric_details: string | null
+          idempotency_key: string | null
+          pickup_address_snapshot: Json | null
+          pricing_snapshot: Json | null
+          quantity: number
+          stitching_price: number
+          total_amount: number
+
         }
         ComputedFields: never
         Insert: {
@@ -1062,6 +1076,20 @@ export type Database = {
           requirements?: string | null
           status?: string
           updated_at?: string
+                    additional_charges?: number
+          collection_charge?: number
+          collection_method?: string | null
+          collection_point_id?: string | null
+          collection_point_snapshot?: Json | null
+          customer_notes?: string | null
+          fabric_details?: string | null
+          idempotency_key?: string | null
+          pickup_address_snapshot?: Json | null
+          pricing_snapshot?: Json | null
+          quantity?: number
+          stitching_price?: number
+          total_amount?: number
+
         }
         Relationships: [
           {
