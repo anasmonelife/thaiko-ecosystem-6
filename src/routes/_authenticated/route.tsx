@@ -12,6 +12,7 @@ import {
   UserRound,
   Users,
   ClipboardList,
+  Scissors,
 } from "lucide-react";
 
 
@@ -30,6 +31,7 @@ import {
   primaryRole,
   ROLE_LABELS,
   type AppRole,
+  canManageStitching,
 } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
