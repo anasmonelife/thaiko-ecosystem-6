@@ -9,6 +9,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   User,
+  Ruler,
 } from "lucide-react";
 import { toast } from "sonner";
 
