@@ -365,11 +365,13 @@ export const recordFabricReceipt = createServerFn({ method: "POST" })
         note: `Fabric received (${data.fabricCondition})`,
       } as never);
 
-    if (historyError) {
+       if (historyError) {
       return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
     }
 
+    return { ok: true };
   });
+
 
 /** Admin list configurable stitching pricing rows */
 export const listStaffStitchingPricing = createServerFn({ method: "GET" })
