@@ -17,7 +17,11 @@ import { Route as AuthenticatedCustomersRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedLocationsRouteImport } from './routes/_authenticated/locations'
 import { Route as AuthenticatedMeasurementsRouteImport } from './routes/_authenticated/measurements'
+import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
 import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
+import { Route as CustomerIndexRouteImport } from './routes/customer/index'
+import { Route as CustomerLoginRouteImport } from './routes/customer/login'
+import { Route as CustomerSignupRouteImport } from './routes/customer/signup'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models.index'
 import { Route as AuthenticatedModelsModelIdRouteImport } from './routes/_authenticated/models.$modelId'
 import { Route as AuthenticatedModelsNewRouteImport } from './routes/_authenticated/models.new'
@@ -62,10 +66,30 @@ const AuthenticatedMeasurementsRoute =
     path: '/measurements',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProductsRoute = AuthenticatedProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedStaffRoute = AuthenticatedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const CustomerIndexRoute = CustomerIndexRouteImport.update({
+  id: '/customer/',
+  path: '/customer/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerLoginRoute = CustomerLoginRouteImport.update({
+  id: '/customer/login',
+  path: '/customer/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerSignupRoute = CustomerSignupRouteImport.update({
+  id: '/customer/signup',
+  path: '/customer/signup',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedModelsIndexRoute =
   AuthenticatedModelsIndexRouteImport.update({
@@ -93,7 +117,11 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/locations': typeof AuthenticatedLocationsRoute
   '/measurements': typeof AuthenticatedMeasurementsRoute
+  '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/login': typeof CustomerLoginRoute
+  '/customer/signup': typeof CustomerSignupRoute
+  '/customer/': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
   '/models/new': typeof AuthenticatedModelsNewRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
@@ -106,7 +134,11 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/locations': typeof AuthenticatedLocationsRoute
   '/measurements': typeof AuthenticatedMeasurementsRoute
+  '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/login': typeof CustomerLoginRoute
+  '/customer/signup': typeof CustomerSignupRoute
+  '/customer': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
   '/models/new': typeof AuthenticatedModelsNewRoute
   '/models': typeof AuthenticatedModelsIndexRoute
@@ -121,7 +153,11 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/locations': typeof AuthenticatedLocationsRoute
   '/_authenticated/measurements': typeof AuthenticatedMeasurementsRoute
+  '/_authenticated/products': typeof AuthenticatedProductsRoute
   '/_authenticated/staff': typeof AuthenticatedStaffRoute
+  '/customer/login': typeof CustomerLoginRoute
+  '/customer/signup': typeof CustomerSignupRoute
+  '/customer/': typeof CustomerIndexRoute
   '/_authenticated/models/$modelId': typeof AuthenticatedModelsModelIdRoute
   '/_authenticated/models/new': typeof AuthenticatedModelsNewRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
@@ -136,7 +172,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/locations'
     | '/measurements'
+    | '/products'
     | '/staff'
+    | '/customer/login'
+    | '/customer/signup'
+    | '/customer/'
     | '/models/$modelId'
     | '/models/new'
     | '/models/'
@@ -149,7 +189,11 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/locations'
     | '/measurements'
+    | '/products'
     | '/staff'
+    | '/customer/login'
+    | '/customer/signup'
+    | '/customer'
     | '/models/$modelId'
     | '/models/new'
     | '/models'
@@ -163,7 +207,11 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/locations'
     | '/_authenticated/measurements'
+    | '/_authenticated/products'
     | '/_authenticated/staff'
+    | '/customer/login'
+    | '/customer/signup'
+    | '/customer/'
     | '/_authenticated/models/$modelId'
     | '/_authenticated/models/new'
     | '/_authenticated/models/'
@@ -173,6 +221,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  CustomerLoginRoute: typeof CustomerLoginRoute
+  CustomerSignupRoute: typeof CustomerSignupRoute
+  CustomerIndexRoute: typeof CustomerIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -233,12 +284,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMeasurementsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/products': {
+      id: '/_authenticated/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof AuthenticatedProductsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/staff': {
       id: '/_authenticated/staff'
       path: '/staff'
       fullPath: '/staff'
       preLoaderRoute: typeof AuthenticatedStaffRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/customer/': {
+      id: '/customer/'
+      path: '/customer'
+      fullPath: '/customer/'
+      preLoaderRoute: typeof CustomerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/login': {
+      id: '/customer/login'
+      path: '/customer/login'
+      fullPath: '/customer/login'
+      preLoaderRoute: typeof CustomerLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/signup': {
+      id: '/customer/signup'
+      path: '/customer/signup'
+      fullPath: '/customer/signup'
+      preLoaderRoute: typeof CustomerSignupRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/models/': {
       id: '/_authenticated/models/'
@@ -270,6 +349,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedLocationsRoute: typeof AuthenticatedLocationsRoute
   AuthenticatedMeasurementsRoute: typeof AuthenticatedMeasurementsRoute
+  AuthenticatedProductsRoute: typeof AuthenticatedProductsRoute
   AuthenticatedStaffRoute: typeof AuthenticatedStaffRoute
   AuthenticatedModelsModelIdRoute: typeof AuthenticatedModelsModelIdRoute
   AuthenticatedModelsNewRoute: typeof AuthenticatedModelsNewRoute
@@ -282,6 +362,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedLocationsRoute: AuthenticatedLocationsRoute,
   AuthenticatedMeasurementsRoute: AuthenticatedMeasurementsRoute,
+  AuthenticatedProductsRoute: AuthenticatedProductsRoute,
   AuthenticatedStaffRoute: AuthenticatedStaffRoute,
   AuthenticatedModelsModelIdRoute: AuthenticatedModelsModelIdRoute,
   AuthenticatedModelsNewRoute: AuthenticatedModelsNewRoute,
@@ -295,6 +376,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  CustomerLoginRoute: CustomerLoginRoute,
+  CustomerSignupRoute: CustomerSignupRoute,
+  CustomerIndexRoute: CustomerIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
