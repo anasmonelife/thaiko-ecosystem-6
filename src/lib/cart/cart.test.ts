@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addToCart,
   countCartItems,
+  getOrCreateCheckoutIdempotencyKey,
   removeFromCart,
   toggleCartStitching,
   updateCartQuantity,
@@ -39,5 +40,16 @@ describe("customer cart store helpers", () => {
     cart = removeFromCart(cart, "p1", false);
     expect(cart).toHaveLength(1);
     expect(cart[0]?.stitchingRequired).toBe(true);
+  });
+
+  it("reuses the checkout idempotency key for retries", () => {
+    const existing = "checkout-key-123";
+    const key = getOrCreateCheckoutIdempotencyKey(existing, () => "new-key-456");
+    expect(key).toBe(existing);
+  });
+
+  it("creates a checkout idempotency key when one does not exist", () => {
+    const key = getOrCreateCheckoutIdempotencyKey(null, () => "new-key-456");
+    expect(key).toBe("new-key-456");
   });
 });

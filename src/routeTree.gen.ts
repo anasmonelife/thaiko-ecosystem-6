@@ -20,7 +20,9 @@ import { Route as AuthenticatedMeasurementsRouteImport } from './routes/_authent
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
 import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
 import { Route as CustomerIndexRouteImport } from './routes/customer/index'
+import { Route as CustomerCartRouteImport } from './routes/customer/cart'
 import { Route as CustomerLoginRouteImport } from './routes/customer/login'
+import { Route as CustomerProductsRouteImport } from './routes/customer/products'
 import { Route as CustomerSignupRouteImport } from './routes/customer/signup'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models.index'
 import { Route as AuthenticatedModelsModelIdRouteImport } from './routes/_authenticated/models.$modelId'
@@ -81,9 +83,19 @@ const CustomerIndexRoute = CustomerIndexRouteImport.update({
   path: '/customer/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomerCartRoute = CustomerCartRouteImport.update({
+  id: '/customer/cart',
+  path: '/customer/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomerLoginRoute = CustomerLoginRouteImport.update({
   id: '/customer/login',
   path: '/customer/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerProductsRoute = CustomerProductsRouteImport.update({
+  id: '/customer/products',
+  path: '/customer/products',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomerSignupRoute = CustomerSignupRouteImport.update({
@@ -119,7 +131,9 @@ export interface FileRoutesByFullPath {
   '/measurements': typeof AuthenticatedMeasurementsRoute
   '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/products': typeof CustomerProductsRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer/': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -136,7 +150,9 @@ export interface FileRoutesByTo {
   '/measurements': typeof AuthenticatedMeasurementsRoute
   '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/products': typeof CustomerProductsRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -155,7 +171,9 @@ export interface FileRoutesById {
   '/_authenticated/measurements': typeof AuthenticatedMeasurementsRoute
   '/_authenticated/products': typeof AuthenticatedProductsRoute
   '/_authenticated/staff': typeof AuthenticatedStaffRoute
+  '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/products': typeof CustomerProductsRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer/': typeof CustomerIndexRoute
   '/_authenticated/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -174,7 +192,9 @@ export interface FileRouteTypes {
     | '/measurements'
     | '/products'
     | '/staff'
+    | '/customer/cart'
     | '/customer/login'
+    | '/customer/products'
     | '/customer/signup'
     | '/customer/'
     | '/models/$modelId'
@@ -191,7 +211,9 @@ export interface FileRouteTypes {
     | '/measurements'
     | '/products'
     | '/staff'
+    | '/customer/cart'
     | '/customer/login'
+    | '/customer/products'
     | '/customer/signup'
     | '/customer'
     | '/models/$modelId'
@@ -209,7 +231,9 @@ export interface FileRouteTypes {
     | '/_authenticated/measurements'
     | '/_authenticated/products'
     | '/_authenticated/staff'
+    | '/customer/cart'
     | '/customer/login'
+    | '/customer/products'
     | '/customer/signup'
     | '/customer/'
     | '/_authenticated/models/$modelId'
@@ -221,7 +245,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  CustomerCartRoute: typeof CustomerCartRoute
   CustomerLoginRoute: typeof CustomerLoginRoute
+  CustomerProductsRoute: typeof CustomerProductsRoute
   CustomerSignupRoute: typeof CustomerSignupRoute
   CustomerIndexRoute: typeof CustomerIndexRoute
 }
@@ -305,11 +331,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomerIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customer/cart': {
+      id: '/customer/cart'
+      path: '/customer/cart'
+      fullPath: '/customer/cart'
+      preLoaderRoute: typeof CustomerCartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customer/login': {
       id: '/customer/login'
       path: '/customer/login'
       fullPath: '/customer/login'
       preLoaderRoute: typeof CustomerLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/products': {
+      id: '/customer/products'
+      path: '/customer/products'
+      fullPath: '/customer/products'
+      preLoaderRoute: typeof CustomerProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/customer/signup': {
@@ -376,7 +416,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  CustomerCartRoute: CustomerCartRoute,
   CustomerLoginRoute: CustomerLoginRoute,
+  CustomerProductsRoute: CustomerProductsRoute,
   CustomerSignupRoute: CustomerSignupRoute,
   CustomerIndexRoute: CustomerIndexRoute,
 }

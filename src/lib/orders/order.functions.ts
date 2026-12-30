@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getCustomerSessionToken, sha256 } from "@/lib/customer-auth.server";
 import { normalizeMobile } from "@/lib/phone";
 import { canManageOrders, type AppRole } from "@/lib/roles";
 
@@ -33,7 +32,7 @@ const placeOrderSchema = z.object({
   deliveryWardNumber: z.number().int().min(1).max(100).nullable().optional(),
   deliveryAddress: z.string().trim().min(5, "വിലാസം നൽകുക (Enter delivery address)").max(500),
   notes: z.string().trim().max(500).optional(),
-  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+  idempotencyKey: z.string().trim().min(8).max(128),
 });
 
 export interface CustomerOrderItemView {
@@ -63,6 +62,7 @@ export interface CustomerOrderView {
 }
 
 async function resolveCustomerId(): Promise<string | null> {
+  const { getCustomerSessionToken, sha256 } = await import("@/lib/customer-auth.server");
   const rawToken = getCustomerSessionToken();
   if (!rawToken) return null;
   const tokenHash = await sha256(rawToken);

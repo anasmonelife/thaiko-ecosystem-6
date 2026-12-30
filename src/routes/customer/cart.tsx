@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -16,21 +16,29 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import {
   validateCustomerCart,
   type ValidatedCartResult,
 } from "@/lib/cart/cart.functions";
 import {
   loadCart,
+  loadCheckoutIdempotencyKey,
+  clearCart,
+  clearCheckoutIdempotencyKey,
+  getOrCreateCheckoutIdempotencyKey,
   removeFromCart,
+  saveCheckoutIdempotencyKey,
   saveCart,
   toggleCartStitching,
   updateCartQuantity,
   type CartItem,
 } from "@/lib/cart/store";
 import { getCustomerSession } from "@/lib/customer-auth.functions";
+import { placeCustomerOrder } from "@/lib/orders/order.functions";
 import { formatINR } from "@/lib/products/types";
 
 export const Route = createFileRoute("/customer/cart")({
@@ -57,12 +65,22 @@ function CustomerCartPage() {
   const navigate = useNavigate();
   const sessionFn = useServerFn(getCustomerSession);
   const validateFn = useServerFn(validateCustomerCart);
+  const placeOrderFn = useServerFn(placeCustomerOrder);
 
   const [loading, setLoading] = useState(true);
   const [validating, setValidating] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [items, setItems] = useState<CartItem[]>([]);
   const [validation, setValidation] = useState<ValidatedCartResult | null>(null);
   const [readyForCheckout, setReadyForCheckout] = useState(false);
+  const [deliveryName, setDeliveryName] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [deliveryPanchayathId, setDeliveryPanchayathId] = useState<string | null>(null);
+  const [deliveryWardNumber, setDeliveryWardNumber] = useState<number | null>(null);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [notes, setNotes] = useState("");
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const submissionLockRef = useRef(false);
 
   const runValidation = useCallback(
     async (cartItems: CartItem[]) => {
@@ -94,6 +112,11 @@ function CustomerCartPage() {
         void navigate({ to: "/customer/login" });
         return;
       }
+      setDeliveryName(session.customer.fullName);
+      setDeliveryPhone(session.customer.phone);
+      setDeliveryPanchayathId(session.customer.panchayathId);
+      setDeliveryWardNumber(session.customer.wardNumber);
+      idempotencyKeyRef.current = loadCheckoutIdempotencyKey();
       const stored = loadCart();
       setItems(stored);
       setLoading(false);
@@ -117,6 +140,8 @@ function CustomerCartPage() {
   }, [sessionFn, navigate, runValidation]);
 
   function applyCartChange(next: CartItem[]) {
+    idempotencyKeyRef.current = null;
+    clearCheckoutIdempotencyKey();
     saveCart(next);
     setItems(next);
     void runValidation(next);
@@ -124,6 +149,7 @@ function CustomerCartPage() {
 
   async function handlePrepareCheckout() {
     if (items.length === 0) return;
+    setReadyForCheckout(false);
     setValidating(true);
     try {
       const res = await validateFn({ data: { items } });
@@ -139,8 +165,68 @@ function CustomerCartPage() {
       }
       setReadyForCheckout(true);
       toast.success("വിലയും സ്റ്റോക്കും സ്ഥിരീകരിച്ചു (Cart verified for checkout)");
+    } catch {
+      toast.error("വിലയും സ്റ്റോക്കും പരിശോധിക്കാനായില്ല (Could not verify cart)");
     } finally {
       setValidating(false);
+    }
+  }
+
+  async function handlePlaceOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      submissionLockRef.current ||
+      items.length === 0 ||
+      !readyForCheckout ||
+      validation?.hasIssues
+    ) {
+      return;
+    }
+
+    submissionLockRef.current = true;
+    setSubmitting(true);
+    const idempotencyKey = getOrCreateCheckoutIdempotencyKey(idempotencyKeyRef.current);
+    idempotencyKeyRef.current = idempotencyKey;
+    saveCheckoutIdempotencyKey(idempotencyKey);
+
+    try {
+      const trimmedNotes = notes.trim();
+      const result = await placeOrderFn({
+        data: {
+          items: items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+            stitchingRequired: item.stitchingRequired,
+          })),
+          deliveryName: deliveryName.trim(),
+          deliveryPhone: deliveryPhone.trim(),
+          deliveryPanchayathId,
+          deliveryWardNumber,
+          deliveryAddress: deliveryAddress.trim(),
+          ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+          idempotencyKey,
+        },
+      });
+
+      if (!result.ok || !result.orderId) {
+        toast.error(result.error ?? "ഓർഡർ നൽകാൻ കഴിഞ്ഞില്ല (Could not place order)");
+        return;
+      }
+
+      clearCart();
+      clearCheckoutIdempotencyKey();
+      idempotencyKeyRef.current = null;
+      setItems([]);
+      toast.success(`ഓർഡർ നൽകി (${result.orderNumber || "Order placed"})`);
+      await navigate({
+        to: "/customer/orders/$orderId",
+        params: { orderId: result.orderId },
+      });
+    } catch {
+      toast.error("ഓർഡർ നൽകുന്നതിനിടെ പിശക് (Order submission failed). Please retry safely.");
+    } finally {
+      submissionLockRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -391,27 +477,83 @@ function CustomerCartPage() {
                 ) : null}
 
                 {readyForCheckout && !validation?.hasIssues ? (
-                  <Alert>
-                    <AlertTitle>ചെക്കൗട്ടിന് തയ്യാർ (Ready for Checkout)</AlertTitle>
-                    <AlertDescription>
-                      വിലയും സ്റ്റോക്കും സ്ഥിരീകരിച്ചു. അടുത്ത ഘട്ടത്തിൽ ഡെലിവറി വിവരങ്ങൾ ചേർത്ത്
-                      `place_customer_order` വഴി ഓർഡർ പൂർത്തിയാക്കാം.
-                    </AlertDescription>
-                  </Alert>
+                  <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-3 pt-2">
+                    <p className="text-xs text-muted-foreground">
+                      ഓർഡർ സമർപ്പിക്കുന്നതിന് മുമ്പ് ഡെലിവറി വിവരങ്ങൾ പരിശോധിക്കുക (Confirm delivery details before placing your order).
+                    </p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delivery-name">പേര് (Full Name)</Label>
+                      <Input
+                        id="delivery-name"
+                        autoComplete="name"
+                        minLength={2}
+                        maxLength={120}
+                        required
+                        value={deliveryName}
+                        onChange={(event) => setDeliveryName(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delivery-phone">മൊബൈൽ (Mobile)</Label>
+                      <Input
+                        id="delivery-phone"
+                        type="tel"
+                        autoComplete="tel"
+                        minLength={10}
+                        required
+                        value={deliveryPhone}
+                        onChange={(event) => setDeliveryPhone(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delivery-address">ഡെലിവറി വിലാസം (Delivery Address)</Label>
+                      <Textarea
+                        id="delivery-address"
+                        autoComplete="street-address"
+                        minLength={5}
+                        maxLength={500}
+                        required
+                        rows={3}
+                        value={deliveryAddress}
+                        onChange={(event) => setDeliveryAddress(event.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delivery-notes">കുറിപ്പുകൾ (Notes - optional)</Label>
+                      <Textarea
+                        id="delivery-notes"
+                        maxLength={500}
+                        rows={2}
+                        value={notes}
+                        onChange={(event) => setNotes(event.target.value)}
+                      />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={submitting || validating}>
+                      {submitting ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                      {submitting
+                        ? "ഓർഡർ സമർപ്പിക്കുന്നു (Placing Order)"
+                        : "ഓർഡർ നൽകുക (Place Order)"}
+                    </Button>
+                    {deliveryPanchayathId || deliveryWardNumber ? (
+                      <p className="text-xs text-muted-foreground">
+                        പഞ്ചായത്ത്/വാർഡ് (Panchayat/Ward): {deliveryWardNumber ?? "—"}
+                      </p>
+                    ) : null}
+                  </form>
                 ) : null}
               </CardContent>
-              <CardFooter>
-                <Button
-                  className="w-full"
-                  disabled={validating || items.length === 0}
-                  onClick={handlePrepareCheckout}
-                >
-                  {validating ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : null}
-                  പരിശോധിച്ച് തുടരുക (Verify &amp; Prepare Checkout)
-                </Button>
-              </CardFooter>
+              {!readyForCheckout || validation?.hasIssues ? (
+                <CardFooter>
+                  <Button
+                    className="w-full"
+                    disabled={validating || items.length === 0}
+                    onClick={handlePrepareCheckout}
+                  >
+                    {validating ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
+                    പരിശോധിച്ച് തുടരുക (Verify &amp; Prepare Checkout)
+                  </Button>
+                </CardFooter>
+              ) : null}
             </Card>
           </aside>
         </div>

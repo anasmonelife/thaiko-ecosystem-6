@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
 
 import {
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -22,6 +23,7 @@ import { resetGarmentModels } from "@/lib/garment-store";
 import { meQuery } from "@/lib/queries";
 import {
   canManageCustomers,
+  canManageOrders,
   canManageProducts,
   canRecordMeasurements,
   isAdminRole,
@@ -51,7 +53,8 @@ const NAV: {
     | "/measurements"
     | "/categories"
     | "/staff"
-  | "/products"
+    | "/products"
+    | "/orders"
     | "/locations";
   icon: typeof LayoutDashboard;
   ml: string;
@@ -78,6 +81,7 @@ const NAV: {
     en: "Products",
     visibleTo: canManageProducts,
   },
+  { to: "/orders", icon: ClipboardList, ml: "ഓർഡറുകൾ", en: "Orders", visibleTo: canManageOrders },
 
 ];
 

@@ -5,6 +5,7 @@ export interface CartItem {
 }
 
 const CART_STORAGE_KEY = "thk_customer_cart_v1";
+const CHECKOUT_IDEMPOTENCY_KEY = "thk_customer_checkout_idempotency_v1";
 
 export function cartItemKey(productId: string, stitchingRequired: boolean): string {
   return `${productId}:${stitchingRequired ? "stitched" : "plain"}`;
@@ -56,6 +57,42 @@ export function clearCart(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function loadCheckoutIdempotencyKey(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const key = window.sessionStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY);
+    return key && key.trim().length >= 8 ? key.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCheckoutIdempotencyKey(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(CHECKOUT_IDEMPOTENCY_KEY, key);
+  } catch {
+    // Ignore storage errors; the in-memory key still protects same-page retries.
+  }
+}
+
+export function clearCheckoutIdempotencyKey(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+export function getOrCreateCheckoutIdempotencyKey(
+  existingKey: string | null | undefined,
+  createKey: () => string = () => globalThis.crypto.randomUUID(),
+): string {
+  const normalized = existingKey?.trim();
+  return normalized && normalized.length >= 8 ? normalized : createKey();
 }
 
 export function addToCart(
