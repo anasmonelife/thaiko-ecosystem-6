@@ -1372,6 +1372,62 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      stitching_instructions: {
+        Row: {
+          category_id: string
+          created_at: string
+          created_by: string | null
+          estimated_minutes: number | null
+          id: string
+          instructions: string
+          is_active: boolean
+          sort_order: number
+          stage: string
+          title_en: string
+          title_ml: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en: string
+          title_ml: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en?: string
+          title_ml?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_instructions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+
+        
       }
 
       user_roles: {
