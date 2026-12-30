@@ -7,11 +7,12 @@ import { canManageOrders, type AppRole } from "@/lib/roles";
 export const ORDER_STATUSES = [
   "placed",
   "confirmed",
-  "in_progress",
+  "processing",
   "ready",
-  "delivered", 
+  "delivered",
   "cancelled",
 ] as const;
+
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
