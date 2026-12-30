@@ -1474,6 +1474,20 @@ export type Database = {
         }
         Returns: string
       }
+            create_customer_order: {
+        Args: {
+          _delivery_address: string
+          _delivery_name: string
+          _delivery_panchayath_id: string
+          _delivery_phone: string
+          _delivery_ward_number: number
+          _items: Json
+          _notes?: string
+          _payment_method?: string
+        }
+        Returns: string
+      }
+
 
       current_customer_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
