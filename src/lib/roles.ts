@@ -60,3 +60,7 @@ export function canRecordMeasurements(roles: readonly AppRole[]): boolean {
 export function canManageProducts(roles: readonly AppRole[]): boolean {
   return isAdminRole(roles);
 }
+/** Only Super Admin and Admin can manage customer orders. */
+export function canManageOrders(roles: readonly AppRole[]): boolean {
+  return isAdminRole(roles);
+}
