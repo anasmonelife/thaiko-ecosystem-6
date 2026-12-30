@@ -124,7 +124,7 @@ function CustomerHomeStarter() {
 </Button>
 
     
-  </Button>
+ 
               <Button asChild variant="outline" size="sm">
     <Link to="/customer/orders">
       <ClipboardList className="mr-2 size-4" />
