@@ -344,10 +344,7 @@ export const recordFabricReceipt = createServerFn({ method: "POST" })
 
     if (receiptError) return { ok: false, error: "തുണി രസീത് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
 
-    await supabaseAdmin
-      .from("stitching_bookings")
-      .update({ status: "fabric_received" })
-      .eq("id", data.bookingId);
+   
 
       const { error: updateError } = await supabaseAdmin
       .from("stitching_bookings")
