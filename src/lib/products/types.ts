@@ -22,7 +22,9 @@ export interface Product {
   descriptionMl: string;
   descriptionEn: string;
   price: number;
-  salePrice: number | null;
+   salePrice: number | null;
+  stitchingEligible: boolean;
+  stitchingPrice: number;
   stockQty: number;
   images: string[];
   isActive: boolean;
@@ -44,8 +46,11 @@ export const productFormSchema = z
     descriptionMl: z.string().trim().max(2000).default(""),
     descriptionEn: z.string().trim().max(2000).default(""),
     price: z.number().finite().min(0, "വില 0 അല്ലെങ്കിൽ അതിൽ കൂടുതലായിരിക്കണം"),
-    salePrice: z.number().finite().min(0).nullable(),
-    stockQty: z.number().int().min(0, "സ്റ്റോക്ക് 0 അല്ലെങ്കിൽ അതിൽ കൂടുതലായിരിക്കണം"),
+     salePrice: z.number().finite().min(0).nullable(),
+  stitchingEligible: z.boolean().default(false),
+  stitchingPrice: z.number().finite().min(0, "തയ്യൽ നിരക്ക് 0 അല്ലെങ്കിൽ അതിൽ കൂടുതലായിരിക്കണം").default(0),
+  stockQty: z.number().int().min(0, "സ്റ്റോക്ക് 0 അല്ലെങ്കിൽ അതിൽ കൂടുതലായിരിക്കണം"),
+
     images: z.array(z.string().url()).max(8),
     isActive: z.boolean(),
     isFeatured: z.boolean(),
