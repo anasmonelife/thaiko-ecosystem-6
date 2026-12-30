@@ -99,6 +99,36 @@ function CustomerAccountPage() {
               </Button>
             </div>
 
+
+<Link to="/customer/measurements" className="block">
+  <Card className="h-full rounded-2xl transition-colors hover:border-primary">
+    <CardContent className="flex items-center gap-3 p-5">
+      <Ruler className="size-6 text-primary" />
+      <div>
+        <p className="font-semibold">എന്റെ അളവുകൾ (My Measurements)</p>
+        <p className="text-xs text-muted-foreground">
+          View your saved tailoring measurements
+        </p>
+      </div>
+    </CardContent>
+  </Card>
+</Link>
+
+<Link to="/customer/profile" className="block">
+  <Card className="h-full rounded-2xl transition-colors hover:border-primary">
+    <CardContent className="flex items-center gap-3 p-5">
+      <User className="size-6 text-primary" />
+      <div>
+        <p className="font-semibold">പ്രൊഫൈൽ (Edit Profile)</p>
+        <p className="text-xs text-muted-foreground">
+          Update your name and delivery location
+        </p>
+      </div>
+    </CardContent>
+  </Card>
+</Link>
+
+            
             <Card className="rounded-2xl">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
