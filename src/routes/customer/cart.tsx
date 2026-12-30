@@ -284,9 +284,14 @@ function CustomerCartPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section className="space-y-3 lg:col-span-2">
-            {lines.map((line, index) => {
-              const sourceItem = items[index];
+                        {lines.map((line, index) => {
+              const sourceItem = items.find(
+                (item) =>
+                  item.productId === line.productId &&
+                  item.stitchingRequired === line.stitchingRequired,
+              );
               if (!sourceItem) return null;
+
 
               return (
                 <Card
