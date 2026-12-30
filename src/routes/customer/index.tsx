@@ -425,7 +425,8 @@ function CustomerStorefrontHome() {
            {/* Shop by Category */}
       {loading || categoryShowcase.length > 0 ? (
         <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-          <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
+         <div className="mb-6 flex flex-col items-start gap-2 sm:mb-8 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+
             <div>
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 വിഭാഗങ്ങൾ (Shop by Category)
@@ -434,7 +435,8 @@ function CustomerStorefrontHome() {
                 വസ്ത്ര വിഭാഗം അനുസരിച്ച് തിരഞ്ഞെടുക്കൂ (Browse styles by garment category)
               </p>
             </div>
-            <Button asChild variant="ghost" size="sm" className="shrink-0">
+           <Button asChild variant="ghost" size="sm" className="-ml-3 shrink-0 sm:ml-0">
+
               <Link to="/customer/products">
                 എല്ലാം കാണുക (View All)
                 <ArrowRight className="ml-1 size-4" />
