@@ -6,7 +6,7 @@ import {
   Loader2,
   LogOut,
   Scissors,
-  ShoppingBag,
+  ShoppingBag, 
   ShoppingCart,
   User,
   Ruler,
