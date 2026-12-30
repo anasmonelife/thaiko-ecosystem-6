@@ -300,11 +300,13 @@ export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
         note: data.note ?? null,
       } as never);
 
-    if (historyError) {
+       if (historyError) {
       return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
     }
 
+    return { ok: true };
   });
+
 
 /** Staff/Admin records physical fabric receipt */
 export const recordFabricReceipt = createServerFn({ method: "POST" })
