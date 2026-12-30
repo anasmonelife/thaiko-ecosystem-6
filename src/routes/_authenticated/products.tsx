@@ -531,12 +531,15 @@ const [skuManuallyEdited, setSkuManuallyEdited] = useState(false);
           </DialogHeader>
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
+                            <div className="space-y-1.5">
                 <Label htmlFor="prod-sku">SKU</Label>
                 <Input
                   id="prod-sku"
                   value={form.sku}
-                  onChange={(e) => setForm((p) => ({ ...p, sku: e.target.value }))}
+                  onChange={(e) => {
+                    setSkuManuallyEdited(true);
+                    setForm((p) => ({ ...p, sku: e.target.value }));
+                  }}
                   placeholder="THK-001"
                   required
                 />
@@ -545,8 +548,18 @@ const [skuManuallyEdited, setSkuManuallyEdited] = useState(false);
                 <Label>{bi("വിഭാഗം", "Category")}</Label>
                 <Select
                   value={form.categoryId}
-                  onValueChange={(v) => setForm((p) => ({ ...p, categoryId: v }))}
+                  onValueChange={(v) =>
+                    setForm((p) => ({
+                      ...p,
+                      categoryId: v,
+                      sku:
+                        !editing && !skuManuallyEdited
+                          ? generateNextSku(v, categories, products)
+                          : p.sku,
+                    }))
+                  }
                 >
+
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
