@@ -7,7 +7,7 @@ import {
   COLLECTION_METHODS,
   canTransitionStitchingStatus, 
   createStitchingBookingSchema,
-  recordFabricReceiptSchema,
+  recordFabricReceiptSchema, 
   updateStitchingStatusSchema,
   upsertCollectionPointSchema,
   upsertPricingSchema,
