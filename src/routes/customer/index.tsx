@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { StorefrontShell } from "@/components/customer/storefront-shell";
+import heroImage from "@/assets/hero/thaiko-storefront-hero.webp.asset.json";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -265,14 +266,18 @@ function CustomerStorefrontHome() {
   return (
     <StorefrontShell>
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border bg-primary text-primary-foreground">
+      <section className="relative isolate overflow-hidden border-b border-border bg-primary text-primary-foreground">
         <img
-          src="/thaiko-storefront-hero.png"
-          alt="THAIKO Kerala fashion and custom stitching"
-          className="absolute inset-0 h-full w-full object-cover object-right opacity-85"
+          src={heroImage.url}
+          alt=""
+          width={2736}
+          height={1536}
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 size-full object-cover object-[68%_center] opacity-70 sm:object-center sm:opacity-85"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-primary/75 to-primary/20" />
-        <div className="relative mx-auto flex min-h-[440px] max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:min-h-[520px]">
+        <div className="absolute inset-0 bg-linear-to-r from-primary/95 via-primary/80 to-primary/45" />
+        <div className="relative mx-auto flex min-h-[500px] max-w-6xl flex-col justify-center gap-5 px-4 py-14 sm:min-h-[560px] sm:px-6 sm:py-20">
           <Badge
             variant="secondary"
             className="w-fit bg-background/15 text-primary-foreground backdrop-blur"
@@ -280,19 +285,20 @@ function CustomerStorefrontHome() {
             <Sparkles className="mr-1.5 size-3.5 text-gold" />
             തയ്യൽ നിങ്ങളുടെ വീട്ടുപടിക്കൽ (Tailor on Your Door Steps)
           </Badge>
-          <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
+          <h1 className="max-w-2xl text-balance text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
             അഴകാർന്ന വസ്ത്രങ്ങളും കസ്റ്റം തയ്യലും ഒരിടത്ത്
           </h1>
           <p className="max-w-lg text-base text-primary-foreground/90 sm:text-lg">
-            Shop curated fabrics &amp; outfits, or send your own fabric for
-            expert custom stitching right from home.
+            തിരഞ്ഞെടുത്ത തുണികളും വസ്ത്രങ്ങളും വാങ്ങൂ, അല്ലെങ്കിൽ നിങ്ങളുടെ
+            തുണിയിൽ വിദഗ്ധ തയ്യൽ വീട്ടിൽ നിന്ന് ബുക്ക് ചെയ്യൂ. (Shop curated
+            fabrics and outfits, or book custom stitching with your own fabric.)
           </p>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
             <Button
               asChild
               size="lg"
               variant="secondary"
-              className="rounded-full"
+              className="w-full rounded-full sm:w-auto"
             >
               <Link to="/customer/products">
                 <ShoppingBag className="mr-2 size-4" />
@@ -303,7 +309,7 @@ function CustomerStorefrontHome() {
               asChild
               size="lg"
               variant="outline"
-              className="rounded-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+              className="w-full rounded-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground sm:w-auto"
             >
               <Link to="/customer/stitching">
                 <Scissors className="mr-2 size-4" />

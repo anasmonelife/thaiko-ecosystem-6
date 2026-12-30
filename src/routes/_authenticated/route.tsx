@@ -56,7 +56,8 @@ const NAV: {
     | "/categories"
     | "/staff"
     | "/products"
-  | "/orders"
+    | "/orders"
+    | "/stitching/bookings"
     | "/locations";
   
   icon: typeof LayoutDashboard;

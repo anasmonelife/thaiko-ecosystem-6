@@ -21,10 +21,13 @@ import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
 import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
 import { Route as CustomerIndexRouteImport } from './routes/customer/index'
+import { Route as CustomerAccountRouteImport } from './routes/customer/account'
 import { Route as CustomerCartRouteImport } from './routes/customer/cart'
 import { Route as CustomerLoginRouteImport } from './routes/customer/login'
+import { Route as CustomerMeasurementsRouteImport } from './routes/customer/measurements'
 import { Route as CustomerOrdersRouteImport } from './routes/customer/orders'
 import { Route as CustomerProductsRouteImport } from './routes/customer/products'
+import { Route as CustomerProfileRouteImport } from './routes/customer/profile'
 import { Route as CustomerSignupRouteImport } from './routes/customer/signup'
 import { Route as AuthenticatedModelsIndexRouteImport } from './routes/_authenticated/models.index'
 import { Route as AuthenticatedModelsModelIdRouteImport } from './routes/_authenticated/models.$modelId'
@@ -32,6 +35,7 @@ import { Route as AuthenticatedModelsNewRouteImport } from './routes/_authentica
 import { Route as AuthenticatedStitchingCollectionPointsRouteImport } from './routes/_authenticated/stitching.collection-points'
 import { Route as AuthenticatedStitchingPricingRouteImport } from './routes/_authenticated/stitching.pricing'
 import { Route as CustomerOrdersOrderIdRouteImport } from './routes/customer/orders.$orderId'
+import { Route as CustomerProductsProductIdRouteImport } from './routes/customer/products.$productId'
 import { Route as CustomerStitchingIndexRouteImport } from './routes/customer/stitching.index'
 import { Route as AuthenticatedStitchingBookingsIndexRouteImport } from './routes/_authenticated/stitching.bookings.index'
 import { Route as AuthenticatedStitchingBookingsBookingIdRouteImport } from './routes/_authenticated/stitching.bookings.$bookingId'
@@ -98,6 +102,11 @@ const CustomerIndexRoute = CustomerIndexRouteImport.update({
   path: '/customer/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomerAccountRoute = CustomerAccountRouteImport.update({
+  id: '/customer/account',
+  path: '/customer/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomerCartRoute = CustomerCartRouteImport.update({
   id: '/customer/cart',
   path: '/customer/cart',
@@ -108,6 +117,11 @@ const CustomerLoginRoute = CustomerLoginRouteImport.update({
   path: '/customer/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomerMeasurementsRoute = CustomerMeasurementsRouteImport.update({
+  id: '/customer/measurements',
+  path: '/customer/measurements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CustomerOrdersRoute = CustomerOrdersRouteImport.update({
   id: '/customer/orders',
   path: '/customer/orders',
@@ -116,6 +130,11 @@ const CustomerOrdersRoute = CustomerOrdersRouteImport.update({
 const CustomerProductsRoute = CustomerProductsRouteImport.update({
   id: '/customer/products',
   path: '/customer/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerProfileRoute = CustomerProfileRouteImport.update({
+  id: '/customer/profile',
+  path: '/customer/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomerSignupRoute = CustomerSignupRouteImport.update({
@@ -157,6 +176,12 @@ const CustomerOrdersOrderIdRoute = CustomerOrdersOrderIdRouteImport.update({
   path: '/$orderId',
   getParentRoute: () => CustomerOrdersRoute,
 } as any)
+const CustomerProductsProductIdRoute =
+  CustomerProductsProductIdRouteImport.update({
+    id: '/$productId',
+    path: '/$productId',
+    getParentRoute: () => CustomerProductsRoute,
+  } as any)
 const CustomerStitchingIndexRoute = CustomerStitchingIndexRouteImport.update({
   id: '/customer/stitching/',
   path: '/customer/stitching/',
@@ -198,10 +223,13 @@ export interface FileRoutesByFullPath {
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/account': typeof CustomerAccountRoute
   '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/measurements': typeof CustomerMeasurementsRoute
   '/customer/orders': typeof CustomerOrdersRouteWithChildren
-  '/customer/products': typeof CustomerProductsRoute
+  '/customer/products': typeof CustomerProductsRouteWithChildren
+  '/customer/profile': typeof CustomerProfileRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer/': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -209,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/stitching/collection-points': typeof AuthenticatedStitchingCollectionPointsRoute
   '/stitching/pricing': typeof AuthenticatedStitchingPricingRoute
   '/customer/orders/$orderId': typeof CustomerOrdersOrderIdRoute
+  '/customer/products/$productId': typeof CustomerProductsProductIdRoute
   '/models/': typeof AuthenticatedModelsIndexRoute
   '/customer/stitching/': typeof CustomerStitchingIndexRoute
   '/stitching/bookings/$bookingId': typeof AuthenticatedStitchingBookingsBookingIdRoute
@@ -227,10 +256,13 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersRoute
   '/products': typeof AuthenticatedProductsRoute
   '/staff': typeof AuthenticatedStaffRoute
+  '/customer/account': typeof CustomerAccountRoute
   '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/measurements': typeof CustomerMeasurementsRoute
   '/customer/orders': typeof CustomerOrdersRouteWithChildren
-  '/customer/products': typeof CustomerProductsRoute
+  '/customer/products': typeof CustomerProductsRouteWithChildren
+  '/customer/profile': typeof CustomerProfileRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer': typeof CustomerIndexRoute
   '/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -238,6 +270,7 @@ export interface FileRoutesByTo {
   '/stitching/collection-points': typeof AuthenticatedStitchingCollectionPointsRoute
   '/stitching/pricing': typeof AuthenticatedStitchingPricingRoute
   '/customer/orders/$orderId': typeof CustomerOrdersOrderIdRoute
+  '/customer/products/$productId': typeof CustomerProductsProductIdRoute
   '/models': typeof AuthenticatedModelsIndexRoute
   '/customer/stitching': typeof CustomerStitchingIndexRoute
   '/stitching/bookings/$bookingId': typeof AuthenticatedStitchingBookingsBookingIdRoute
@@ -258,10 +291,13 @@ export interface FileRoutesById {
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/products': typeof AuthenticatedProductsRoute
   '/_authenticated/staff': typeof AuthenticatedStaffRoute
+  '/customer/account': typeof CustomerAccountRoute
   '/customer/cart': typeof CustomerCartRoute
   '/customer/login': typeof CustomerLoginRoute
+  '/customer/measurements': typeof CustomerMeasurementsRoute
   '/customer/orders': typeof CustomerOrdersRouteWithChildren
-  '/customer/products': typeof CustomerProductsRoute
+  '/customer/products': typeof CustomerProductsRouteWithChildren
+  '/customer/profile': typeof CustomerProfileRoute
   '/customer/signup': typeof CustomerSignupRoute
   '/customer/': typeof CustomerIndexRoute
   '/_authenticated/models/$modelId': typeof AuthenticatedModelsModelIdRoute
@@ -269,6 +305,7 @@ export interface FileRoutesById {
   '/_authenticated/stitching/collection-points': typeof AuthenticatedStitchingCollectionPointsRoute
   '/_authenticated/stitching/pricing': typeof AuthenticatedStitchingPricingRoute
   '/customer/orders/$orderId': typeof CustomerOrdersOrderIdRoute
+  '/customer/products/$productId': typeof CustomerProductsProductIdRoute
   '/_authenticated/models/': typeof AuthenticatedModelsIndexRoute
   '/customer/stitching/': typeof CustomerStitchingIndexRoute
   '/_authenticated/stitching/bookings/$bookingId': typeof AuthenticatedStitchingBookingsBookingIdRoute
@@ -289,10 +326,13 @@ export interface FileRouteTypes {
     | '/orders'
     | '/products'
     | '/staff'
+    | '/customer/account'
     | '/customer/cart'
     | '/customer/login'
+    | '/customer/measurements'
     | '/customer/orders'
     | '/customer/products'
+    | '/customer/profile'
     | '/customer/signup'
     | '/customer/'
     | '/models/$modelId'
@@ -300,6 +340,7 @@ export interface FileRouteTypes {
     | '/stitching/collection-points'
     | '/stitching/pricing'
     | '/customer/orders/$orderId'
+    | '/customer/products/$productId'
     | '/models/'
     | '/customer/stitching/'
     | '/stitching/bookings/$bookingId'
@@ -318,10 +359,13 @@ export interface FileRouteTypes {
     | '/orders'
     | '/products'
     | '/staff'
+    | '/customer/account'
     | '/customer/cart'
     | '/customer/login'
+    | '/customer/measurements'
     | '/customer/orders'
     | '/customer/products'
+    | '/customer/profile'
     | '/customer/signup'
     | '/customer'
     | '/models/$modelId'
@@ -329,6 +373,7 @@ export interface FileRouteTypes {
     | '/stitching/collection-points'
     | '/stitching/pricing'
     | '/customer/orders/$orderId'
+    | '/customer/products/$productId'
     | '/models'
     | '/customer/stitching'
     | '/stitching/bookings/$bookingId'
@@ -348,10 +393,13 @@ export interface FileRouteTypes {
     | '/_authenticated/orders'
     | '/_authenticated/products'
     | '/_authenticated/staff'
+    | '/customer/account'
     | '/customer/cart'
     | '/customer/login'
+    | '/customer/measurements'
     | '/customer/orders'
     | '/customer/products'
+    | '/customer/profile'
     | '/customer/signup'
     | '/customer/'
     | '/_authenticated/models/$modelId'
@@ -359,6 +407,7 @@ export interface FileRouteTypes {
     | '/_authenticated/stitching/collection-points'
     | '/_authenticated/stitching/pricing'
     | '/customer/orders/$orderId'
+    | '/customer/products/$productId'
     | '/_authenticated/models/'
     | '/customer/stitching/'
     | '/_authenticated/stitching/bookings/$bookingId'
@@ -371,10 +420,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  CustomerAccountRoute: typeof CustomerAccountRoute
   CustomerCartRoute: typeof CustomerCartRoute
   CustomerLoginRoute: typeof CustomerLoginRoute
+  CustomerMeasurementsRoute: typeof CustomerMeasurementsRoute
   CustomerOrdersRoute: typeof CustomerOrdersRouteWithChildren
-  CustomerProductsRoute: typeof CustomerProductsRoute
+  CustomerProductsRoute: typeof CustomerProductsRouteWithChildren
+  CustomerProfileRoute: typeof CustomerProfileRoute
   CustomerSignupRoute: typeof CustomerSignupRoute
   CustomerIndexRoute: typeof CustomerIndexRoute
   CustomerStitchingIndexRoute: typeof CustomerStitchingIndexRoute
@@ -468,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomerIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customer/account': {
+      id: '/customer/account'
+      path: '/customer/account'
+      fullPath: '/customer/account'
+      preLoaderRoute: typeof CustomerAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customer/cart': {
       id: '/customer/cart'
       path: '/customer/cart'
@@ -482,6 +541,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomerLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customer/measurements': {
+      id: '/customer/measurements'
+      path: '/customer/measurements'
+      fullPath: '/customer/measurements'
+      preLoaderRoute: typeof CustomerMeasurementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/customer/orders': {
       id: '/customer/orders'
       path: '/customer/orders'
@@ -494,6 +560,13 @@ declare module '@tanstack/react-router' {
       path: '/customer/products'
       fullPath: '/customer/products'
       preLoaderRoute: typeof CustomerProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer/profile': {
+      id: '/customer/profile'
+      path: '/customer/profile'
+      fullPath: '/customer/profile'
+      preLoaderRoute: typeof CustomerProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/customer/signup': {
@@ -544,6 +617,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/customer/orders/$orderId'
       preLoaderRoute: typeof CustomerOrdersOrderIdRouteImport
       parentRoute: typeof CustomerOrdersRoute
+    }
+    '/customer/products/$productId': {
+      id: '/customer/products/$productId'
+      path: '/$productId'
+      fullPath: '/customer/products/$productId'
+      preLoaderRoute: typeof CustomerProductsProductIdRouteImport
+      parentRoute: typeof CustomerProductsRoute
     }
     '/customer/stitching/': {
       id: '/customer/stitching/'
@@ -637,14 +717,28 @@ const CustomerOrdersRouteWithChildren = CustomerOrdersRoute._addFileChildren(
   CustomerOrdersRouteChildren,
 )
 
+interface CustomerProductsRouteChildren {
+  CustomerProductsProductIdRoute: typeof CustomerProductsProductIdRoute
+}
+
+const CustomerProductsRouteChildren: CustomerProductsRouteChildren = {
+  CustomerProductsProductIdRoute: CustomerProductsProductIdRoute,
+}
+
+const CustomerProductsRouteWithChildren =
+  CustomerProductsRoute._addFileChildren(CustomerProductsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  CustomerAccountRoute: CustomerAccountRoute,
   CustomerCartRoute: CustomerCartRoute,
   CustomerLoginRoute: CustomerLoginRoute,
+  CustomerMeasurementsRoute: CustomerMeasurementsRoute,
   CustomerOrdersRoute: CustomerOrdersRouteWithChildren,
-  CustomerProductsRoute: CustomerProductsRoute,
+  CustomerProductsRoute: CustomerProductsRouteWithChildren,
+  CustomerProfileRoute: CustomerProfileRoute,
   CustomerSignupRoute: CustomerSignupRoute,
   CustomerIndexRoute: CustomerIndexRoute,
   CustomerStitchingIndexRoute: CustomerStitchingIndexRoute,
