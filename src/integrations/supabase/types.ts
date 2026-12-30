@@ -1201,6 +1201,19 @@ export type Database = {
         Returns: boolean
       }
       is_admin_user: { Args: { _user_id: string }; Returns: boolean }
+      place_customer_order: {
+        Args: {
+          _customer_id: string
+          _delivery_address: string
+          _delivery_name: string
+          _delivery_panchayath_id: string
+          _delivery_phone: string
+          _delivery_ward_number: number
+          _items: Json
+          _notes?: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role:
