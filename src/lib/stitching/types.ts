@@ -191,3 +191,96 @@ export interface StitchingPricingView {
   effectiveTo: string | null;
   notes: string | null;
 }
+export const upsertCollectionPointSchema = z.object({
+  id: z.string().uuid().optional(),
+  nameMl: z.string().trim().min(2, "മലയാളം പേര് നൽകുക (Enter Malayalam name)").max(120),
+  nameEn: z.string().trim().min(2, "ഇംഗ്ലീഷ് പേര് നൽകുക (Enter English name)").max(120),
+  panchayathId: z.string().uuid().nullable().optional(),
+  wardNumber: z.number().int().min(1).max(200).nullable().optional(),
+  address: z.string().trim().min(5, "വിലാസം നൽകുക (Enter address)").max(500),
+  contactPhone: z.string().trim().max(20).nullable().optional(),
+  openingHours: z.string().trim().max(120).nullable().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+});
+
+export interface AdminCollectionPointView extends CollectionPointView {
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StitchingModelOption {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  publishedVersion: number;
+  basePrice: number | null;
+  additionalCharge: number;
+}
+
+export interface StitchingMeasurementOption {
+  id: string;
+  modelId: string;
+  modelVersion: number;
+  unit: string;
+  measuredAt: string;
+  approvedAt: string | null;
+}
+
+export interface StitchingCollectionChargeOption {
+  collectionMethod: CollectionMethod;
+  charge: number | null;
+  additionalCharge: number;
+  labelMl: string | null;
+  labelEn: string | null;
+  configured: boolean;
+}
+
+export interface StitchingStatusHistoryView {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface FabricReceiptView {
+  id: string;
+  receivedVia: CollectionMethod;
+  collectionPointId: string | null;
+  fabricCondition: FabricCondition;
+  measuredLengthM: number | null;
+  colorNotes: string | null;
+  conditionNotes: string | null;
+  receivedAt: string;
+}
+
+export interface StitchingBookingDetailView extends StitchingBookingView {
+  history: StitchingStatusHistoryView[];
+  fabricReceipt: FabricReceiptView | null;
+}
+
+export const STITCHING_STATUS_LABELS: Record<StitchingStatus, { ml: string; en: string }> = {
+  pending: { ml: "പരിഗണനയിൽ", en: "Pending" },
+  confirmed: { ml: "സ്ഥിരീകരിച്ചു", en: "Confirmed" },
+  awaiting_fabric: { ml: "തുണി ലഭിക്കാനിരിക്കുന്നു", en: "Awaiting Fabric" },
+  fabric_received: { ml: "തുണി ലഭിച്ചു", en: "Fabric Received" },
+  measurement_verified: { ml: "അളവ് പരിശോധിച്ചു", en: "Measurement Verified" },
+  cutting: { ml: "കട്ടിംഗ്", en: "Cutting" },
+  stitching: { ml: "തയ്യൽ", en: "Stitching" },
+  in_progress: { ml: "പുരോഗമിക്കുന്നു", en: "In Progress" },
+  quality_check: { ml: "ഗുണനിലവാര പരിശോധന", en: "Quality Check" },
+  ready_for_delivery: { ml: "ഡെലിവറിക്ക് തയ്യാർ", en: "Ready for Delivery" },
+  delivered: { ml: "കൈമാറി", en: "Delivered" },
+  completed: { ml: "പൂർത്തിയായി", en: "Completed" },
+  cancelled: { ml: "റദ്ദാക്കി", en: "Cancelled" },
+};
+
+export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, { ml: string; en: string }> = {
+  collection_point: { ml: "കളക്ഷൻ പോയിന്റ്", en: "Collection Point Drop-off" },
+  home_pickup: { ml: "വീട്ടിൽ നിന്ന് പിക്കപ്പ്", en: "Home Pickup" },
+  special_collection: { ml: "സ്പെഷ്യൽ കളക്ഷൻ", en: "Special Collection" },
+};
