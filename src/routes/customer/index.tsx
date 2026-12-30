@@ -109,6 +109,20 @@ function CustomerHomeStarter() {
       <ShoppingCart className="mr-2 size-4" />
       കാർട്ട് (Cart)
     </Link>
+<Button asChild variant="outline" size="sm">
+  <Link to="/customer/stitching">
+    <Scissors className="mr-2 size-4" />
+    തയ്യൽ ബുക്കിംഗ് (Stitching Booking)
+  </Link>
+</Button>
+<Button asChild variant="outline" size="sm">
+  <Link to="/customer/stitching/bookings">
+    <ClipboardList className="mr-2 size-4" />
+    തയ്യൽ ബുക്കിംഗുകൾ (Stitching Bookings)
+  </Link>
+</Button>
+
+    
   </Button>
               <Button asChild variant="outline" size="sm">
     <Link to="/customer/orders">
