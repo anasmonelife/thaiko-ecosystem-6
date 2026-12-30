@@ -5,7 +5,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Columns2,
-  Flower2,
+  Flower2, 
   Moon,
   Package,
   Ruler,
