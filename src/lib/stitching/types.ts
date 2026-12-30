@@ -127,6 +127,17 @@ export const upsertPricingSchema = z
       });
     }
   });
+export type StitchingJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: StitchingJsonValue | undefined }
+  | StitchingJsonValue[];
+
+export type StitchingJsonObject = {
+  [key: string]: StitchingJsonValue | undefined;
+};
 
 export interface CollectionPointView {
   id: string;
