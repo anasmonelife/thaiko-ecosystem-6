@@ -51,6 +51,25 @@ export const Route = createFileRoute("/customer/")({
   component: CustomerStorefrontHome,
 });
 
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  churidar: Sparkles,
+  kurti: Flower2,
+  blouse: Scissors,
+  shirt: Shirt,
+  pant: Columns2,
+  nighty: Moon,
+  others: Tag,
+};
+
+function getCategoryIcon(categoryId: string, nameEn: string): LucideIcon {
+  return (
+    CATEGORY_ICONS[categoryId.toLowerCase()] ??
+    CATEGORY_ICONS[nameEn.trim().toLowerCase()] ??
+    ShoppingBag
+  );
+}
+
+
 function ProductMiniCard({ product }: { product: CatalogueProduct }) {
   const image = product.images[0];
   const hasDiscount =
