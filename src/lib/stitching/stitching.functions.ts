@@ -9,7 +9,7 @@ import {
   recordFabricReceiptSchema,
   updateStitchingStatusSchema,
   upsertCollectionPointSchema,
-  upsertPricingSchema,
+  upsertPricingSchema, 
   type AdminCollectionPointView,
   type CollectionMethod,
   type CollectionPointView,
