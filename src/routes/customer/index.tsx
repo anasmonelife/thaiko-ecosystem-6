@@ -95,6 +95,22 @@ function CustomerHomeStarter() {
         <CardContent className="space-y-1 text-sm text-muted-foreground">
           <p>മൊബൈൽ (Mobile): {customer?.phone}</p>
           <p>വാർഡ് (Ward): {customer?.wardNumber ?? "—"}</p>
+
+          <div className="flex flex-wrap gap-2 pt-3">
+  <Button asChild size="sm">
+    <Link to="/customer/products">
+      <ShoppingBag className="mr-2 size-4" />
+      ഉൽപ്പന്നങ്ങൾ (Shop &amp; Products)
+    </Link>
+  </Button>
+  <Button asChild variant="outline" size="sm">
+    <Link to="/customer/cart">
+      <ShoppingCart className="mr-2 size-4" />
+      കാർട്ട് (Cart)
+    </Link>
+  </Button>
+</div>
+
         </CardContent>
       </Card>
     </main>
