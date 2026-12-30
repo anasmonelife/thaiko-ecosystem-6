@@ -801,6 +801,7 @@ export type Database = {
           delivery_phone: string
           delivery_ward_number: number | null
           id: string
+          idempotency_key: string | null
           notes: string | null
           order_number: string
           payment_method: string
@@ -821,6 +822,7 @@ export type Database = {
           delivery_phone: string
           delivery_ward_number?: number | null
           id?: string
+          idempotency_key?: string | null
           notes?: string | null
           order_number?: string
           payment_method?: string
@@ -840,6 +842,7 @@ export type Database = {
           delivery_phone?: string
           delivery_ward_number?: number | null
           id?: string
+          idempotency_key?: string | null
           notes?: string | null
           order_number?: string
           payment_method?: string
@@ -1209,6 +1212,7 @@ export type Database = {
           _delivery_panchayath_id: string
           _delivery_phone: string
           _delivery_ward_number: number
+          _idempotency_key?: string
           _items: Json
           _notes?: string
         }
