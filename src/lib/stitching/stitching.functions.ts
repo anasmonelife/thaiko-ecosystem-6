@@ -436,69 +436,7 @@ export const recordFabricReceipt = createServerFn({ method: "POST" })
   });
 
 
-/** Staff/Admin records physical fabric receipt */
 
-
-/** Admin list configurable stitching pricing rows */
-export const listStaffStitchingPricing = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ ok: boolean; items: StitchingPricingView[]; error?: string }> => {
-    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
-    if (!allowed) return { ok: false, items: [], error: "അനുമതിയില്ല (Access denied)" };
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("thaiko_stitching_pricing" as never)
-      .select("*")
-      .order("pricing_type", { ascending: true })
-      .order("effective_from", { ascending: false });
-
-    if (error) return { ok: false, items: [], error: "Pricing ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല" };
-    return {
-      ok: true,
-      items: (data as Array<Record<string, unknown>>).map((row) => ({
-        id: String(row["id"]),
-        pricingType: row["pricing_type"] as "model" | "category" | "collection",
-        modelId: row["model_id"] ? String(row["model_id"]) : null,
-        categoryId: row["category_id"] ? String(row["category_id"]) : null,
-        collectionMethod: (row["collection_method"] as StitchingPricingView["collectionMethod"]) ?? null,
-        baseStitchingPrice: row["base_stitching_price"] != null ? Number(row["base_stitching_price"]) : null,
-        collectionCharge: row["collection_charge"] != null ? Number(row["collection_charge"]) : null,
-        additionalCharge: Number(row["additional_charge"] ?? 0),
-        labelMl: row["label_ml"] ? String(row["label_ml"]) : null,
-        labelEn: row["label_en"] ? String(row["label_en"]) : null,
-        isActive: Boolean(row["is_active"]),
-        effectiveFrom: String(row["effective_from"]),
-        effectiveTo: row["effective_to"] ? String(row["effective_to"]) : null,
-        notes: row["notes"] ? String(row["notes"]) : null,
-      })),
-    };
-  });
-
-/** Admin create/update configurable stitching pricing row (existing booking snapshots stay unchanged) */
-export const upsertStaffStitchingPricing = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => upsertPricingSchema.parse(input))
-  .handler(async ({ context, data }): Promise<{ ok: boolean; id?: string; error?: string }> => {
-    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
-    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const payload: Record<string, unknown> = {
-      pricing_type: data.pricingType,
-      model_id: data.pricingType === "model" ? (data.modelId ?? null) : null,
-      category_id: data.pricingType === "category" ? (data.categoryId ?? null) : null,
-      collection_method: data.pricingType === "collection" ? (data.collectionMethod ?? null) : null,
-      base_stitching_price: data.pricingType === "collection" ? null : (data.baseStitchingPrice ?? null),
-      collection_charge: data.pricingType === "collection" ? (data.collectionCharge ?? null) : null,
-      additional_charge: data.additionalCharge,
-      label_ml: data.labelMl ?? null,
-      label_en: data.labelEn ?? null,
-      is_active: data.isActive,
-      effective_from: data.effectiveFrom ?? new Date().toISOString(),
-      effective_to: data.effectiveTo ?? null,
-      notes: data.notes ?? null,
-    };
 
     if (data.id) {
       const { error } = await supabaseAdmin
