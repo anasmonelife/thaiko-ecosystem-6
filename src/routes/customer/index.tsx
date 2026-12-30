@@ -238,21 +238,32 @@ function CustomerStorefrontHome() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                to="/customer/products"
-                search={{ category: cat.id }}
-                className="group rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary hover:bg-accent/40"
-              >
-                <p className="font-semibold text-foreground group-hover:text-primary">
-                  {cat.nameMl}
-                </p>
-                <p className="text-xs text-muted-foreground">{cat.nameEn}</p>
-              </Link>
-            ))}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {categories.map((cat) => {
+              const Icon = getCategoryIcon(cat.id, cat.nameEn);
+              return (
+                <Link
+                  key={cat.id}
+                  to="/customer/products"
+                  search={{ category: cat.id }}
+                  className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 transition-colors hover:border-primary hover:bg-accent/40"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
+                      {cat.nameMl}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {cat.nameEn}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
+
         </section>
       ) : null}
 
