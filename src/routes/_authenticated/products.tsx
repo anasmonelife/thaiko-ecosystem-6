@@ -190,11 +190,18 @@ const [skuManuallyEdited, setSkuManuallyEdited] = useState(false);
     });
   }, [products, query, statusFilter, categoryFilter]);
 
-  function openCreate() {
+
+  
+    function openCreate() {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setSkuManuallyEdited(false);
+    setForm({
+      ...EMPTY_FORM,
+      sku: generateNextSku(EMPTY_FORM.categoryId, categories, products),
+    });
     setDialogOpen(true);
   }
+
 
   function openEdit(product: Product) {
     setEditing(product);
