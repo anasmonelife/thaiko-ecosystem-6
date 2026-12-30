@@ -128,6 +128,9 @@ export async function createProduct(input: ProductFormInput, userId: string): Pr
     is_featured: input.isFeatured,
     display_order: input.sortOrder,
     created_by: userId,
+    stitching_eligible: input.stitchingEligible,
+stitching_price: input.stitchingEligible ? input.stitchingPrice : 0,
+
   };
 
   const { data, error } = await supabase
