@@ -68,6 +68,15 @@ const NAV: {
   { to: "/models", icon: Shirt, ml: "മോഡലുകൾ", en: "Garment Models", visibleTo: canViewGarmentModels },
   { to: "/customers", icon: UserRound, ml: "ഉപഭോക്താക്കൾ", en: "Customers", visibleTo: canManageCustomers },
   {
+    to: "/stitching/bookings",
+    icon: Scissors,
+    ml: "തയ്യൽ ബുക്കിംഗ്",
+    en: "Stitching Management",
+    visibleTo: canManageStitching,
+  },
+
+  
+  {
     to: "/measurements",
     icon: Ruler,
     ml: "അളവുകൾ",
