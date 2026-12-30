@@ -137,6 +137,7 @@ function ProductsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "featured">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+const [skuManuallyEdited, setSkuManuallyEdited] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
