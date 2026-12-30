@@ -14,7 +14,7 @@ import { listCustomerOrders, type CustomerOrderView } from "@/lib/orders/order.f
 import { formatINR } from "@/lib/products/types";
 
 const STATUS_LABELS: Record<string, string> = {
-  placed: "ലഭിച്ചു (Placed)",
+  placed: "ലഭിച്ചു (Placed)", 
   confirmed: "സ്ഥിരീകരിച്ചു (Confirmed)",
   processing: "തയ്യാറാക്കുന്നു (Processing)",
 
