@@ -9,7 +9,7 @@ import {
   Moon,
   Package,
   Ruler,
-  Scissors,
+  Scissors, 
   Shirt,
   ShoppingBag,
   Sparkles,
