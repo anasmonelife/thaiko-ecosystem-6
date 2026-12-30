@@ -80,6 +80,9 @@ function mapProduct(row: DbProductRow): Product {
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    stitchingEligible: Boolean(row.stitching_eligible),
+stitchingPrice: Number(row.stitching_price ?? 0),
+
   };
 }
 
