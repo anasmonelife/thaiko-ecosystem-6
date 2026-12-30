@@ -11,6 +11,7 @@ import {
   Tags,
   UserRound,
   Users,
+  ClipboardList,
 } from "lucide-react";
 
 
@@ -23,6 +24,7 @@ import { meQuery } from "@/lib/queries";
 import {
   canManageCustomers,
   canManageProducts,
+  canManageOrders,
   canRecordMeasurements,
   isAdminRole,
   primaryRole,
@@ -52,7 +54,9 @@ const NAV: {
     | "/categories"
     | "/staff"
     | "/products"
+  | "/orders"
     | "/locations";
+  
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
@@ -78,6 +82,14 @@ const NAV: {
     en: "Products",
     visibleTo: canManageProducts,
   },
+  {
+  to: "/orders",
+  icon: ClipboardList,
+  ml: "ഓർഡറുകൾ",
+  en: "Orders",
+  visibleTo: canManageOrders,
+},
+
 ];
 
 function AuthenticatedLayout() {
