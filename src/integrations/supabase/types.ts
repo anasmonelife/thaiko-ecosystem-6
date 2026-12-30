@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      customer_credentials: {
+        Row: {
+          created_at: string
+          customer_id: string
+          password_hash: string
+          password_salt: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          password_hash: string
+          password_salt: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          password_hash?: string
+          password_salt?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_credentials_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_measurements: {
         Row: {
           approved_at: string | null
@@ -91,38 +124,6 @@ export type Database = {
           },
         ]
       }
-            customer_credentials: {
-        Row: {
-          created_at: string
-          customer_id: string
-          password_hash: string
-          password_salt: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          customer_id: string
-          password_hash: string
-          password_salt: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          customer_id?: string
-          password_hash?: string
-          password_salt?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "customer_credentials_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: true
-            referencedRelation: "customers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       customer_sessions: {
         Row: {
           created_at: string
@@ -131,6 +132,7 @@ export type Database = {
           id: string
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -155,12 +157,12 @@ export type Database = {
           },
         ]
       }
-
       customers: {
         Row: {
           address_note: string | null
+          auth_user_id: string | null
           created_at: string
-          created_by: string
+          created_by: string | null
           full_name: string
           id: string
           panchayath_id: string | null
@@ -171,8 +173,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address_note?: string | null
+          auth_user_id?: string | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           full_name: string
           id?: string
           panchayath_id?: string | null
@@ -182,8 +185,9 @@ export type Database = {
         }
         Update: {
           address_note?: string | null
+          auth_user_id?: string | null
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           full_name?: string
           id?: string
           panchayath_id?: string | null
@@ -360,10 +364,9 @@ export type Database = {
           fit_type: string
           front_back_distribution: NonNullable<Json>
           lining_config: NonNullable<Json>
-                    model_id: string
+          model_id: string
           model_version: number
           shoulder_adjustment: number
-
           updated_at: string
           updated_by: string | null
         }
@@ -379,12 +382,10 @@ export type Database = {
           fabric_type?: string
           fit_type?: string
           front_back_distribution?: NonNullable<Json>
-                  lining_config?: NonNullable<Json>
+          lining_config?: NonNullable<Json>
           model_id: string
           model_version?: number
           shoulder_adjustment?: number
-
-
           updated_at?: string
           updated_by?: string | null
         }
@@ -400,22 +401,20 @@ export type Database = {
           fit_type?: string
           front_back_distribution?: NonNullable<Json>
           lining_config?: NonNullable<Json>
-                    model_id?: string
+          model_id?: string
           model_version?: number
           shoulder_adjustment?: number
-
           updated_at?: string
           updated_by?: string | null
         }
         Relationships: [
-                   {
+          {
             foreignKeyName: "garment_cutting_settings_model_id_fkey"
             columns: ["model_id"]
             isOneToOne: false
             referencedRelation: "garment_models"
             referencedColumns: ["id"]
           },
-
         ]
       }
       garment_drafting_rules: {
@@ -554,10 +553,9 @@ export type Database = {
           grainline: string
           hem_allowance: number
           id: string
-                   model_id: string
+          model_id: string
           model_version: number
           name_en: string
-
           name_ml: string
           notes: string
           piece_type: string
@@ -579,10 +577,9 @@ export type Database = {
           grainline?: string
           hem_allowance?: number
           id?: string
-                    model_id: string
+          model_id: string
           model_version?: number
           name_en: string
-
           name_ml: string
           notes?: string
           piece_type: string
@@ -603,10 +600,9 @@ export type Database = {
           grainline?: string
           hem_allowance?: number
           id?: string
-                    model_id?: string
+          model_id?: string
           model_version?: number
           name_en?: string
-
           name_ml?: string
           notes?: string
           piece_type?: string
@@ -714,6 +710,163 @@ export type Database = {
           },
         ]
       }
+      order_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_total: number
+          measurement_id: string | null
+          model_id: string | null
+          model_version: number | null
+          order_id: string
+          product_id: string | null
+          product_image_snapshot: string | null
+          product_name_snapshot: string
+          quantity: number
+          stitching_price_snapshot: number
+          stitching_required: boolean
+          unit_price_snapshot: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          line_total: number
+          measurement_id?: string | null
+          model_id?: string | null
+          model_version?: number | null
+          order_id: string
+          product_id?: string | null
+          product_image_snapshot?: string | null
+          product_name_snapshot: string
+          quantity: number
+          stitching_price_snapshot?: number
+          stitching_required?: boolean
+          unit_price_snapshot: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_total?: number
+          measurement_id?: string | null
+          model_id?: string | null
+          model_version?: number | null
+          order_id?: string
+          product_id?: string | null
+          product_image_snapshot?: string | null
+          product_name_snapshot?: string
+          quantity?: number
+          stitching_price_snapshot?: number
+          stitching_required?: boolean
+          unit_price_snapshot?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_measurement_id_fkey"
+            columns: ["measurement_id"]
+            isOneToOne: false
+            referencedRelation: "customer_measurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          created_at: string
+          customer_id: string
+          delivery_address: string
+          delivery_name: string
+          delivery_panchayath_id: string | null
+          delivery_phone: string
+          delivery_ward_number: number | null
+          id: string
+          notes: string | null
+          order_number: string
+          payment_method: string
+          payment_status: string
+          status: string
+          stitching_total: number
+          subtotal: number
+          total_amount: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          delivery_address?: string
+          delivery_name: string
+          delivery_panchayath_id?: string | null
+          delivery_phone: string
+          delivery_ward_number?: number | null
+          id?: string
+          notes?: string | null
+          order_number?: string
+          payment_method?: string
+          payment_status?: string
+          status?: string
+          stitching_total?: number
+          subtotal: number
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          delivery_address?: string
+          delivery_name?: string
+          delivery_panchayath_id?: string | null
+          delivery_phone?: string
+          delivery_ward_number?: number | null
+          id?: string
+          notes?: string | null
+          order_number?: string
+          payment_method?: string
+          payment_status?: string
+          status?: string
+          stitching_total?: number
+          subtotal?: number
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_delivery_panchayath_id_fkey"
+            columns: ["delivery_panchayath_id"]
+            isOneToOne: false
+            referencedRelation: "panchayaths"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       panchayaths: {
         Row: {
           created_at: string
@@ -748,6 +901,84 @@ export type Database = {
         }
         Relationships: []
       }
+      products: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          description_ml: string
+          display_order: number
+          id: string
+          images: NonNullable<Json>
+          is_active: boolean
+          is_featured: boolean
+          name: string
+          name_ml: string
+          price: number
+          sale_price: number | null
+          sku: string | null
+          slug: string
+          stitching_eligible: boolean
+          stitching_price: number
+          stock_quantity: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          description_ml?: string
+          display_order?: number
+          id?: string
+          images?: NonNullable<Json>
+          is_active?: boolean
+          is_featured?: boolean
+          name: string
+          name_ml?: string
+          price: number
+          sale_price?: number | null
+          sku?: string | null
+          slug: string
+          stitching_eligible?: boolean
+          stitching_price?: number
+          stock_quantity?: number
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          description_ml?: string
+          display_order?: number
+          id?: string
+          images?: NonNullable<Json>
+          is_active?: boolean
+          is_featured?: boolean
+          name?: string
+          name_ml?: string
+          price?: number
+          sale_price?: number | null
+          sku?: string | null
+          slug?: string
+          stitching_eligible?: boolean
+          stitching_price?: number
+          stock_quantity?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -778,6 +1009,94 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      stitching_bookings: {
+        Row: {
+          booking_number: string
+          booking_type: string
+          created_at: string
+          customer_id: string
+          fabric_notes: string | null
+          id: string
+          measurement_id: string | null
+          model_id: string
+          model_version: number
+          order_id: string | null
+          order_item_id: string | null
+          requirements: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_number?: string
+          booking_type: string
+          created_at?: string
+          customer_id: string
+          fabric_notes?: string | null
+          id?: string
+          measurement_id?: string | null
+          model_id: string
+          model_version: number
+          order_id?: string | null
+          order_item_id?: string | null
+          requirements?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          booking_number?: string
+          booking_type?: string
+          created_at?: string
+          customer_id?: string
+          fabric_notes?: string | null
+          id?: string
+          measurement_id?: string | null
+          model_id?: string
+          model_version?: number
+          order_id?: string | null
+          order_item_id?: string | null
+          requirements?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_bookings_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_measurement_id_fkey"
+            columns: ["measurement_id"]
+            isOneToOne: false
+            referencedRelation: "customer_measurements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_model_id_fkey"
+            columns: ["model_id"]
+            isOneToOne: false
+            referencedRelation: "garment_models"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stitching_instructions: {
         Row: {
@@ -860,6 +1179,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_customer_order: {
+        Args: {
+          _delivery_address: string
+          _delivery_name: string
+          _delivery_panchayath_id: string
+          _delivery_phone: string
+          _delivery_ward_number: number
+          _items: Json
+          _notes?: string
+          _payment_method?: string
+        }
+        Returns: string
+      }
+      current_customer_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
