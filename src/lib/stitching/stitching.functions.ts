@@ -437,68 +437,6 @@ export const recordFabricReceipt = createServerFn({ method: "POST" })
 
 
 /** Staff/Admin records physical fabric receipt */
-export const recordFabricReceipt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => recordFabricReceiptSchema.parse(input))
-  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
-    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
-    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: current } = await supabaseAdmin
-      .from("stitching_bookings")
-      .select("id, status")
-      .eq("id", data.bookingId)
-      .maybeSingle();
-
-    if (!current) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
-
-    const { error: receiptError } = await supabaseAdmin
-      .from("stitching_fabric_receipts" as never)
-      .upsert(
-        {
-          booking_id: data.bookingId,
-          received_via: data.receivedVia,
-          collection_point_id: data.collectionPointId ?? null,
-          fabric_condition: data.fabricCondition,
-          measured_length_m: data.measuredLengthM ?? null,
-          color_notes: data.colorNotes ?? null,
-          condition_notes: data.conditionNotes ?? null,
-          received_by: context.userId,
-          received_at: new Date().toISOString(),
-        } as never,
-        { onConflict: "booking_id" },
-      );
-
-    if (receiptError) return { ok: false, error: "തുണി രസീത് സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
-
-   
-
-      const { error: updateError } = await supabaseAdmin
-      .from("stitching_bookings")
-      .update({ status: "fabric_received" })
-      .eq("id", data.bookingId);
-
-    if (updateError) {
-      return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല (Could not update status)" };
-    }
-
-    const { error: historyError } = await supabaseAdmin
-      .from("stitching_booking_status_history" as never)
-      .insert({
-        booking_id: data.bookingId,
-        from_status: current.status,
-        to_status: "fabric_received",
-        changed_by_staff_id: context.userId,
-        note: `Fabric received (${data.fabricCondition})`,
-      } as never);
-
-       if (historyError) {
-      return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
-    }
-
-    return { ok: true };
-  });
 
 
 /** Admin list configurable stitching pricing rows */
