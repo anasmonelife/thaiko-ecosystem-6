@@ -23,6 +23,8 @@ interface DbCatalogueProductRow {
   description: string;
   price: number | string;
   sale_price: number | string | null;
+  stitching_eligible: boolean;
+  stitching_price: number | string;
   stock_quantity: number;
   images: unknown;
   is_featured: boolean;
@@ -48,7 +50,7 @@ export const listCustomerCatalogue = createServerFn({ method: "GET" }).handler(
       supabaseAdmin
         .from("products")
         .select(
-          "id, category_id, sku, slug, name_ml, name, description_ml, description, price, sale_price, stock_quantity, images, is_featured",
+          "id, category_id, sku, slug, name_ml, name, description_ml, description, price, sale_price, stitching_eligible, stitching_price, stock_quantity, images, is_featured",
         )
         .eq("is_active", true)
         .order("is_featured", { ascending: false })
@@ -78,6 +80,7 @@ export const listCustomerCatalogue = createServerFn({ method: "GET" }).handler(
       })),
       products: prodRows.map((p) => {
         const cat = p.category_id ? catMap.get(p.category_id) : undefined;
+        const stitchingEligible = Boolean(p.stitching_eligible);
         return {
           id: p.id,
           categoryId: p.category_id,
@@ -91,6 +94,8 @@ export const listCustomerCatalogue = createServerFn({ method: "GET" }).handler(
           descriptionEn: p.description,
           price: Number(p.price),
           salePrice: p.sale_price === null ? null : Number(p.sale_price),
+          stitchingEligible,
+          stitchingPrice: stitchingEligible ? Number(p.stitching_price ?? 0) : 0,
           inStock: p.stock_quantity > 0,
           stockQty: p.stock_quantity,
           images: parseImages(p.images),
