@@ -94,3 +94,24 @@ export function formatINR(amount: number): string {
     maximumFractionDigits: 2,
   }).format(amount);
 }
+/** Customer portal catalogue item (public active-only view). */
+export interface CatalogueProduct {
+  id: string;
+  categoryId: string | null;
+  categoryNameMl: string | null;
+  categoryNameEn: string | null;
+  sku: string;
+  slug: string;
+  nameMl: string;
+  nameEn: string;
+  descriptionMl: string;
+  descriptionEn: string;
+  price: number;
+  salePrice: number | null;
+  stitchingEligible: boolean;
+  stitchingPrice: number;
+  inStock: boolean;
+  stockQty: number;
+  images: string[];
+  isFeatured: boolean;
+}
