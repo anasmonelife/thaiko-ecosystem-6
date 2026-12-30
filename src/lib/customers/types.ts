@@ -13,7 +13,7 @@ export interface CustomerRecord {
   panchayath_id: string | null;
   ward_number: number | null;
   address_note: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
