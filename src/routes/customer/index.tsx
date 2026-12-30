@@ -1,59 +1,131 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, LogOut, Scissors } from "lucide-react";
-import { toast } from "sonner";
-import { Link } from "@tanstack/react-router";
-
-import { ClipboardList, ShoppingBag, ShoppingCart } from "lucide-react";
-
-import { Brand } from "@/components/brand";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  customerLogout,
-  getCustomerSession,
-  type CustomerAuthResult,
-} from "@/lib/customer-auth.functions";
+  ArrowRight,
+  CheckCircle2,
+  Package,
+  Ruler,
+  Scissors,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+} from "lucide-react";
+
+import { StorefrontShell } from "@/components/customer/storefront-shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { listCustomerCatalogue } from "@/lib/products/catalogue.functions";
+import {
+  formatINR,
+  type CatalogueProduct,
+  type ProductCategory,
+} from "@/lib/products/types";
 
 export const Route = createFileRoute("/customer/")({
   head: () => ({
     meta: [
-      { title: "THAIKO – Customer Portal" },
+      { title: "THAIKO – Tailor on Your Door Steps" },
       {
         name: "description",
-        content: "Shop curated clothing and book Thaiko stitching services.",
+        content:
+          "Shop curated Kerala fashion and book custom doorstep stitching with Thaiko.",
       },
-      { property: "og:title", content: "THAIKO – Customer Portal" },
+      { property: "og:title", content: "THAIKO – Tailor on Your Door Steps" },
       {
         property: "og:description",
-        content: "Your Thaiko fashion store, stitching bookings, and measurements.",
+        content:
+          "Shop fabrics and outfits, or book custom stitching delivered to your door.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: CustomerHomeStarter,
+  component: CustomerStorefrontHome,
 });
 
-function CustomerHomeStarter() {
-  const navigate = useNavigate();
-  const sessionFn = useServerFn(getCustomerSession);
-  const logoutFn = useServerFn(customerLogout);
+function ProductMiniCard({ product }: { product: CatalogueProduct }) {
+  const image = product.images[0];
+  const hasDiscount =
+    product.salePrice !== null && product.salePrice < product.price;
 
+  return (
+    <Link
+      to="/customer/products/$productId"
+      params={{ productId: product.id }}
+      className="group block"
+    >
+      <Card className="h-full overflow-hidden rounded-2xl border-border transition-shadow hover:shadow-md">
+        <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">
+          {image ? (
+            <img
+              src={image}
+              alt={product.nameEn}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+              <Package className="size-10 opacity-40" />
+            </div>
+          )}
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            {hasDiscount ? (
+              <Badge variant="default" className="text-xs">
+                ഓഫർ (Offer)
+              </Badge>
+            ) : null}
+            {product.stitchingEligible ? (
+              <Badge variant="secondary" className="text-xs">
+                <Scissors className="mr-1 size-3" />
+                തയ്യൽ (Stitchable)
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+        <CardContent className="space-y-1.5 p-4">
+          <p className="line-clamp-1 font-semibold text-foreground">
+            {product.nameMl}
+          </p>
+          <p className="line-clamp-1 text-xs text-muted-foreground">
+            {product.nameEn}
+          </p>
+          <div className="flex items-baseline gap-2 pt-1">
+            <span className="font-bold text-primary">
+              {formatINR(hasDiscount ? product.salePrice! : product.price)}
+            </span>
+            {hasDiscount ? (
+              <span className="text-xs text-muted-foreground line-through">
+                {formatINR(product.price)}
+              </span>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
+
+function CustomerStorefrontHome() {
+  const catalogueFn = useServerFn(listCustomerCatalogue);
+
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [loading, setLoading] = useState(true);
-  const [customer, setCustomer] = useState<CustomerAuthResult["customer"]>();
 
   useEffect(() => {
     let active = true;
-    sessionFn()
+    catalogueFn()
       .then((res) => {
         if (!active) return;
-        if (!res.ok || !res.customer) {
-          void navigate({ to: "/customer/login" });
-          return;
-        }
-        setCustomer(res.customer);
+        setCategories(res.categories);
+        setProducts(res.products);
+      })
+      .catch(() => {
+        if (!active) return;
+        setCategories([]);
+        setProducts([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -61,81 +133,281 @@ function CustomerHomeStarter() {
     return () => {
       active = false;
     };
-  }, [sessionFn, navigate]);
+  }, [catalogueFn]);
 
-  async function handleLogout() {
-    await logoutFn();
-    toast.success("ലോഗൗട്ട് ചെയ്തു (Signed out)");
-    await navigate({ to: "/customer/login" });
-  }
-
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </main>
-    );
-  }
+  const featuredProducts = useMemo(
+    () => products.filter((p) => p.isFeatured).slice(0, 4),
+    [products],
+  );
+  const newArrivals = useMemo(() => products.slice(0, 4), [products]);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between border-b pb-4">
-        <Brand />
-        <Button variant="outline" size="sm" onClick={handleLogout}>
-          <LogOut className="mr-2 size-4" />
-          ലോഗൗട്ട് (Sign Out)
-        </Button>
-      </header>
+    <StorefrontShell>
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b border-border bg-primary text-primary-foreground">
+        <img
+          src="/thaiko-storefront-hero.png"
+          alt="THAIKO Kerala fashion and custom stitching"
+          className="absolute inset-0 h-full w-full object-cover object-right opacity-85"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/95 via-primary/75 to-primary/20" />
+        <div className="relative mx-auto flex min-h-[440px] max-w-6xl flex-col justify-center gap-5 px-4 py-16 sm:min-h-[520px]">
+          <Badge
+            variant="secondary"
+            className="w-fit bg-background/15 text-primary-foreground backdrop-blur"
+          >
+            <Sparkles className="mr-1.5 size-3.5 text-gold" />
+            തയ്യൽ നിങ്ങളുടെ വീട്ടുപടിക്കൽ (Tailor on Your Door Steps)
+          </Badge>
+          <h1 className="max-w-xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
+            അഴകാർന്ന വസ്ത്രങ്ങളും കസ്റ്റം തയ്യലും ഒരിടത്ത്
+          </h1>
+          <p className="max-w-lg text-base text-primary-foreground/90 sm:text-lg">
+            Shop curated fabrics &amp; outfits, or send your own fabric for
+            expert custom stitching right from home.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button
+              asChild
+              size="lg"
+              variant="secondary"
+              className="rounded-full"
+            >
+              <Link to="/customer/products">
+                <ShoppingBag className="mr-2 size-4" />
+                ഷോപ്പ് ചെയ്യുക (Shop Now)
+              </Link>
+            </Button>
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="rounded-full border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            >
+              <Link to="/customer/stitching">
+                <Scissors className="mr-2 size-4" />
+                തയ്യൽ ബുക്ക് ചെയ്യുക (Book Stitching)
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
 
-      <Card className="rounded-2xl">
-        <CardHeader>
-          <CardTitle>
-            സ്വാഗതം, {customer?.fullName ?? "Customer"}!
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1 text-sm text-muted-foreground">
-          <p>മൊബൈൽ (Mobile): {customer?.phone}</p>
-          <p>വാർഡ് (Ward): {customer?.wardNumber ?? "—"}</p>
+      {/* Shop by Category */}
+      {categories.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 py-12">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight">
+                വിഭാഗങ്ങൾ (Shop by Category)
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Browse styles by garment category
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/customer/products">
+                എല്ലാം കാണുക (View All)
+                <ArrowRight className="ml-1 size-4" />
+              </Link>
+            </Button>
+          </div>
 
-          <div className="flex flex-wrap gap-2 pt-3">
-  <Button asChild size="sm">
-    <Link to="/customer/products">
-      <ShoppingBag className="mr-2 size-4" />
-      ഉൽപ്പന്നങ്ങൾ (Shop &amp; Products)
-    </Link>
-  </Button>
- <Button asChild variant="outline" size="sm">
-  <Link to="/customer/cart">
-    <ShoppingCart className="mr-2 size-4" />
-    കാർട്ട് (Cart)
-  </Link>
-</Button>
-<Button asChild variant="outline" size="sm">
-  <Link to="/customer/stitching">
-    <Scissors className="mr-2 size-4" />
-    തയ്യൽ ബുക്കിംഗ് (Stitching Booking)
-  </Link>
-</Button>
-<Button asChild variant="outline" size="sm">
-  <Link to="/customer/stitching/bookings">
-    <ClipboardList className="mr-2 size-4" />
-    തയ്യൽ ബുക്കിംഗുകൾ (Stitching Bookings)
-  </Link>
-</Button>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {categories.map((cat) => (
+              <Link
+                key={cat.id}
+                to="/customer/products"
+                search={{ category: cat.id }}
+                className="group rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary hover:bg-accent/40"
+              >
+                <p className="font-semibold text-foreground group-hover:text-primary">
+                  {cat.nameMl}
+                </p>
+                <p className="text-xs text-muted-foreground">{cat.nameEn}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
-    
- 
-              <Button asChild variant="outline" size="sm">
-    <Link to="/customer/orders">
-      <ClipboardList className="mr-2 size-4" />
-      എന്റെ ഓർഡറുകൾ (My Orders)
-    </Link>
-  </Button>
+      {/* Stitching Services */}
+      <section className="border-y border-border bg-muted/30">
+        <div className="mx-auto max-w-6xl px-4 py-12">
+          <h2 className="mb-6 text-2xl font-bold tracking-tight">
+            തയ്യൽ സേവനങ്ങൾ (Stitching Services)
+          </h2>
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card className="rounded-2xl border-border">
+              <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+                <div className="space-y-2">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Scissors className="size-5" />
+                  </div>
+                  <h3 className="text-xl font-semibold">
+                    നിങ്ങളുടെ തുണി തയ്പ്പിക്കുക (Stitch Your Own Fabric)
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Already have fabric? Book a stitching slot, drop off at your
+                    nearest collection point, and we craft it to your exact
+                    measurements.
+                  </p>
+                </div>
+                <Button asChild className="w-fit rounded-full">
+                  <Link to="/customer/stitching">
+                    ബുക്ക് ചെയ്യുക (Book Now)
+                    <ArrowRight className="ml-2 size-4" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
 
-</div>
+            <Card className="rounded-2xl border-border">
+              <CardContent className="flex h-full flex-col justify-between gap-4 p-6">
+                <div className="space-y-2">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                    <ShoppingBag className="size-5" />
+                  </div>
+                  <h3 className="text-xl font-semibold">
+                    ഷോപ്പ് &amp; സ്റ്റിച്ച് (Shop &amp; Stitch)
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    Choose stitching-eligible outfits or fabrics from our store
+                    and add custom tailoring right inside your cart.
+                  </p>
+                </div>
+                <Button asChild variant="outline" className="w-fit rounded-full">
+                  <Link to="/customer/products" search={{ stitching: "yes" }}>
+                    തയ്യൽ യോഗ്യമായവ (Browse Eligible)
+                    <ArrowRight className="ml-2 size-4" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
 
-        </CardContent>
-      </Card>
-    </main>
+      {/* Featured Products */}
+      <section className="mx-auto max-w-6xl px-4 py-12">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">
+              തിരഞ്ഞെടുത്തവ (Featured Products)
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Handpicked favourites from the Thaiko catalogue
+            </p>
+          </div>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/customer/products">
+              എല്ലാം കാണുക (View All)
+              <ArrowRight className="ml-1 size-4" />
+            </Link>
+          </Button>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="aspect-[4/5] animate-pulse rounded-2xl bg-muted"
+              />
+            ))}
+          </div>
+        ) : featuredProducts.length > 0 ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {featuredProducts.map((product) => (
+              <ProductMiniCard key={product.id} product={product} />
+            ))}
+          </div>
+        ) : newArrivals.length > 0 ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {newArrivals.map((product) => (
+              <ProductMiniCard key={product.id} product={product} />
+            ))}
+          </div>
+        ) : (
+          <Card className="rounded-2xl">
+            <CardContent className="p-8 text-center text-sm text-muted-foreground">
+              ഉൽപ്പന്നങ്ങൾ ഉടൻ എത്തുന്നതാണ് (Products will appear here soon).
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* New Arrivals */}
+      {featuredProducts.length > 0 && newArrivals.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 pb-12">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight">
+                പുതിയ ശേഖരം (New Arrivals)
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Latest additions to our collection
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/customer/products" search={{ sort: "newest" }}>
+                കൂടുതൽ (See More)
+                <ArrowRight className="ml-1 size-4" />
+              </Link>
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {newArrivals.map((product) => (
+              <ProductMiniCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* How THAIKO Works */}
+      <section className="border-t border-border bg-card">
+        <div className="mx-auto max-w-6xl px-4 py-12">
+          <h2 className="mb-8 text-center text-2xl font-bold tracking-tight">
+            THAIKO എങ്ങനെ പ്രവർത്തിക്കുന്നു (How THAIKO Works)
+          </h2>
+          <div className="grid gap-6 sm:grid-cols-3">
+            <div className="space-y-2 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <ShoppingBag className="size-6" />
+              </div>
+              <h3 className="font-semibold">1. തിരഞ്ഞെടുക്കുക (Choose)</h3>
+              <p className="text-sm text-muted-foreground">
+                Pick a ready outfit, stitching-eligible fabric, or book with
+                your own cloth.
+              </p>
+            </div>
+            <div className="space-y-2 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Ruler className="size-6" />
+              </div>
+              <h3 className="font-semibold">2. അളവുകൾ (Measurements)</h3>
+              <p className="text-sm text-muted-foreground">
+                Our tailors confirm your exact fit so every garment feels made
+                just for you.
+              </p>
+            </div>
+            <div className="space-y-2 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Truck className="size-6" />
+              </div>
+              <h3 className="font-semibold">3. ഡെലിവറി (Delivery)</h3>
+              <p className="text-sm text-muted-foreground">
+                Receive your finished order neatly pressed right at your door
+                steps.
+              </p>
+            </div>
+          </div>
+          <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <CheckCircle2 className="size-4 text-primary" />
+            Trusted local tailoring • Transparent pricing • Easy order tracking
+          </div>
+        </div>
+      </section>
+    </StorefrontShell>
   );
 }
