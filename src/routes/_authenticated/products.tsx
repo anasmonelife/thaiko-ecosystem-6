@@ -79,6 +79,8 @@ interface FormState {
   isActive: boolean;
   isFeatured: boolean;
   sortOrder: string;
+  stitchingEligible: boolean;
+stitchingPrice: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -95,6 +97,8 @@ const EMPTY_FORM: FormState = {
   isActive: true,
   isFeatured: false,
   sortOrder: "0",
+  stitchingEligible: false,
+stitchingPrice: "0",
 };
 
 function ProductsPage() {
