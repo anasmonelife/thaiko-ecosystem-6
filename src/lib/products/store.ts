@@ -31,6 +31,9 @@ interface DbProductRow {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  stitching_eligible: boolean;
+stitching_price: number | string;
+
 }
 
 const PRODUCT_COLUMNS =
