@@ -101,6 +101,32 @@ const EMPTY_FORM: FormState = {
 stitchingPrice: "0",
 };
 
+function generateNextSku(
+  categoryId: string,
+  categories: ProductCategory[],
+  products: Product[],
+): string {
+  const cat = categories.find((c) => c.id === categoryId);
+  const rawPrefix = (cat?.codePrefix?.trim() || "THK")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  const prefix = rawPrefix || "THK";
+
+  const pattern = new RegExp(`^${prefix}-(\\d+)$`, "i");
+  let maxNum = 0;
+
+  for (const p of products) {
+    const match = pattern.exec(p.sku.trim());
+    if (match?.[1]) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+
+  return `${prefix}-${String(maxNum + 1).padStart(3, "0")}`;
+}
+
+
 function ProductsPage() {
   const { me } = Route.useRouteContext();
   const [products, setProducts] = useState<Product[]>([]);
