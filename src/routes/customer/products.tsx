@@ -170,7 +170,9 @@ function CustomerProductsPage() {
 
         {/* Filters */}
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_200px_190px]">
+       
+            <div className="grid gap-3 md:grid-cols-[1fr_200px_220px]">
+
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
