@@ -229,6 +229,83 @@ function ProductMiniCard({ product }: { product: CatalogueProduct }) {
   );
 }
 
+interface CategoryShowcaseItem {
+  category: ProductCategory;
+  imageUrl: string | null;
+  productCount: number;
+}
+
+function CategoryCard({
+  category,
+  imageUrl,
+  productCount,
+}: CategoryShowcaseItem) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const Icon = getCategoryIcon(category.id, category.nameEn);
+  const showImage = Boolean(imageUrl && !imgFailed);
+
+  return (
+    <Link
+      to="/customer/products"
+      search={{ category: category.id }}
+      className="group relative block aspect-[4/5] w-[68vw] max-w-[260px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/70 bg-muted shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto sm:max-w-none"
+    >
+      {showImage ? (
+        <img
+          src={imageUrl ?? undefined}
+          alt={`${category.nameMl} (${category.nameEn})`}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          className="size-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
+        />
+      ) : (
+        <div className="flex size-full flex-col items-center justify-center bg-gradient-to-br from-primary/20 via-accent/40 to-secondary p-6 transition-transform duration-500 ease-out group-hover:scale-105">
+          <span className="flex size-16 items-center justify-center rounded-2xl bg-background/80 text-primary shadow-sm backdrop-blur-sm">
+            <Icon className="size-8" aria-hidden="true" />
+          </span>
+        </div>
+      )}
+
+      {/* Readability overlay */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-foreground/85 via-foreground/40 to-transparent"
+      />
+
+      {/* Item count pill */}
+      <span className="absolute right-3 top-3 rounded-full bg-background/85 px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm">
+        {productCount} {productCount === 1 ? "item" : "items"}
+      </span>
+
+      {/* Category title */}
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-4 text-primary-foreground">
+        <div className="min-w-0">
+          <p className="truncate text-base font-bold leading-snug tracking-tight drop-shadow-sm">
+            {category.nameMl}
+          </p>
+          <p className="truncate text-xs text-primary-foreground/85">
+            {category.nameEn}
+          </p>
+        </div>
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background/20 backdrop-blur-sm transition-transform duration-300 group-hover:translate-x-0.5 group-hover:bg-primary">
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+function CategoryCardSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="aspect-[4/5] w-[68vw] max-w-[260px] shrink-0 animate-pulse snap-start overflow-hidden rounded-2xl border border-border/60 bg-muted sm:w-auto sm:max-w-none"
+    />
+  );
+}
+
+
 function CustomerStorefrontHome() {
   const catalogueFn = useServerFn(listCustomerCatalogue);
 
