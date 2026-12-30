@@ -465,3 +465,340 @@ export const upsertStaffStitchingPricing = createServerFn({ method: "POST" })
     if (error || !inserted) return { ok: false, error: "Pricing ചേർക്കാൻ കഴിഞ്ഞില്ല" };
     return { ok: true, id: String((inserted as Record<string, unknown>)["id"]) };
   });
+function mapHistoryRow(row: {
+  id: string;
+  from_status: string | null;
+  to_status: string;
+  note: string | null;
+  created_at: string;
+}): StitchingStatusHistoryView {
+  return {
+    id: row.id,
+    fromStatus: row.from_status,
+    toStatus: row.to_status,
+    note: row.note,
+    createdAt: row.created_at,
+  };
+}
+
+function mapReceiptRow(row: {
+  id: string;
+  received_via: string;
+  collection_point_id: string | null;
+  fabric_condition: string;
+  measured_length_m: number | null;
+  color_notes: string | null;
+  condition_notes: string | null;
+  received_at: string;
+}): FabricReceiptView {
+  return {
+    id: row.id,
+    receivedVia: row.received_via as CollectionMethod,
+    collectionPointId: row.collection_point_id,
+    fabricCondition: row.fabric_condition as FabricCondition,
+    measuredLengthM: row.measured_length_m != null ? Number(row.measured_length_m) : null,
+    colorNotes: row.color_notes,
+    conditionNotes: row.condition_notes,
+    receivedAt: row.received_at,
+  };
+}
+
+/** Customer options for the booking form: published models, customer's locked measurements, pricing preview */
+export const listCustomerStitchingOptions = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{
+    ok: boolean;
+    models: StitchingModelOption[];
+    measurements: StitchingMeasurementOption[];
+    collectionCharges: StitchingCollectionChargeOption[];
+    error?: string;
+  }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return {
+        ok: false,
+        models: [],
+        measurements: [],
+        collectionCharges: [],
+        error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [modelsRes, measurementsRes, pricingRes] = await Promise.all([
+      supabaseAdmin
+        .from("garment_models")
+        .select("id, code, name, category, published_version")
+        .eq("status", "published")
+        .gt("published_version", 0)
+        .order("name", { ascending: true }),
+      supabaseAdmin
+        .from("customer_measurements")
+        .select("id, model_id, model_version, unit, measured_at, approved_at")
+        .eq("customer_id", customerId)
+        .eq("status", "locked")
+        .order("measured_at", { ascending: false }),
+      supabaseAdmin
+        .from("thaiko_stitching_pricing")
+        .select(
+          "pricing_type, model_id, category_id, collection_method, base_stitching_price, collection_charge, additional_charge, label_ml, label_en, effective_from, effective_to",
+        )
+        .eq("is_active", true)
+        .lte("effective_from", nowIso)
+        .order("effective_from", { ascending: false }),
+    ]);
+
+    if (modelsRes.error || measurementsRes.error || pricingRes.error) {
+      return {
+        ok: false,
+        models: [],
+        measurements: [],
+        collectionCharges: [],
+        error: "ബുക്കിംഗ് വിവരങ്ങൾ ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല (Could not load booking options)",
+      };
+    }
+
+    const activePricing = (pricingRes.data ?? []).filter(
+      (p) => !p.effective_to || p.effective_to > nowIso,
+    );
+
+    const models: StitchingModelOption[] = (modelsRes.data ?? []).map((m) => {
+      const modelPrice = activePricing.find(
+        (p) => p.pricing_type === "model" && p.model_id === m.id && p.base_stitching_price != null,
+      );
+      const categoryPrice = activePricing.find(
+        (p) =>
+          p.pricing_type === "category" &&
+          p.category_id === m.category &&
+          p.base_stitching_price != null,
+      );
+      const chosen = modelPrice ?? categoryPrice;
+      return {
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        category: m.category,
+        publishedVersion: m.published_version,
+        basePrice: chosen?.base_stitching_price != null ? Number(chosen.base_stitching_price) : null,
+        additionalCharge: chosen ? Number(chosen.additional_charge ?? 0) : 0,
+      };
+    });
+
+    const measurements: StitchingMeasurementOption[] = (measurementsRes.data ?? []).map((r) => ({
+      id: r.id,
+      modelId: r.model_id,
+      modelVersion: r.model_version,
+      unit: r.unit,
+      measuredAt: r.measured_at,
+      approvedAt: r.approved_at,
+    }));
+
+    const collectionCharges: StitchingCollectionChargeOption[] = COLLECTION_METHODS.map((method) => {
+      const row = activePricing.find(
+        (p) => p.pricing_type === "collection" && p.collection_method === method,
+      );
+      if (row) {
+        return {
+          collectionMethod: method,
+          charge: row.collection_charge != null ? Number(row.collection_charge) : 0,
+          additionalCharge: Number(row.additional_charge ?? 0),
+          labelMl: row.label_ml,
+          labelEn: row.label_en,
+          configured: true,
+        };
+      }
+      if (method === "collection_point") {
+        return {
+          collectionMethod: method,
+          charge: 0,
+          additionalCharge: 0,
+          labelMl: "കളക്ഷൻ പോയിന്റ്",
+          labelEn: "Collection Point Drop-off",
+          configured: true,
+        };
+      }
+      return {
+        collectionMethod: method,
+        charge: null,
+        additionalCharge: 0,
+        labelMl: null,
+        labelEn: null,
+        configured: false,
+      };
+    });
+
+    return { ok: true, models, measurements, collectionCharges };
+  },
+);
+
+/** Customer views a single booking with status timeline and fabric receipt confirmation */
+export const getCustomerStitchingBookingDetail = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ bookingId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }): Promise<{ ok: boolean; booking?: StitchingBookingDetailView; error?: string }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return { ok: false, error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(BOOKING_SELECT)
+      .eq("id", data.bookingId)
+      .eq("customer_id", customerId)
+      .maybeSingle();
+
+    if (error || !row) {
+      return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    }
+
+    const [historyRes, receiptRes] = await Promise.all([
+      supabaseAdmin
+        .from("stitching_booking_status_history")
+        .select("id, from_status, to_status, note, created_at")
+        .eq("booking_id", data.bookingId)
+        .order("created_at", { ascending: true }),
+      supabaseAdmin
+        .from("stitching_fabric_receipts")
+        .select(
+          "id, received_via, collection_point_id, fabric_condition, measured_length_m, color_notes, condition_notes, received_at",
+        )
+        .eq("booking_id", data.bookingId)
+        .maybeSingle(),
+    ]);
+
+    return {
+      ok: true,
+      booking: {
+        ...mapBookingRow(row as unknown as Record<string, unknown>),
+        history: (historyRes.data ?? []).map(mapHistoryRow),
+        fabricReceipt: receiptRes.data ? mapReceiptRow(receiptRes.data) : null,
+      },
+    };
+  });
+
+/** Admin lists all collection points (including inactive) */
+export const listStaffCollectionPoints = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: boolean; points: AdminCollectionPointView[]; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, points: [], error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("thaiko_collection_points")
+      .select(
+        "id, name_ml, name_en, panchayath_id, ward_number, address, contact_phone, opening_hours, is_active, sort_order, created_at, updated_at",
+      )
+      .order("sort_order", { ascending: true })
+      .order("name_en", { ascending: true });
+
+    if (error || !data) {
+      return { ok: false, points: [], error: "കളക്ഷൻ പോയിന്റുകൾ ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല" };
+    }
+
+    return {
+      ok: true,
+      points: data.map((row) => ({
+        id: row.id,
+        nameMl: row.name_ml,
+        nameEn: row.name_en,
+        panchayathId: row.panchayath_id,
+        wardNumber: row.ward_number,
+        address: row.address,
+        contactPhone: row.contact_phone,
+        openingHours: row.opening_hours,
+        isActive: row.is_active,
+        sortOrder: row.sort_order,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      })),
+    };
+  });
+
+/** Admin creates or updates a collection point */
+export const upsertStaffCollectionPoint = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => upsertCollectionPointSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; id?: string; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const phone = data.contactPhone ? (normalizeMobile(data.contactPhone) ?? data.contactPhone.trim()) : null;
+    const payload = {
+      name_ml: data.nameMl,
+      name_en: data.nameEn,
+      panchayath_id: data.panchayathId ?? null,
+      ward_number: data.wardNumber ?? null,
+      address: data.address,
+      contact_phone: phone,
+      opening_hours: data.openingHours?.trim() || null,
+      is_active: data.isActive,
+      sort_order: data.sortOrder,
+    };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.id) {
+      const { error } = await supabaseAdmin
+        .from("thaiko_collection_points")
+        .update(payload)
+        .eq("id", data.id);
+      if (error) return { ok: false, error: "കളക്ഷൻ പോയിന്റ് അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
+      return { ok: true, id: data.id };
+    }
+
+    const { data: inserted, error } = await supabaseAdmin
+      .from("thaiko_collection_points")
+      .insert(payload)
+      .select("id")
+      .single();
+
+    if (error || !inserted) return { ok: false, error: "കളക്ഷൻ പോയിന്റ് ചേർക്കാൻ കഴിഞ്ഞില്ല" };
+    return { ok: true, id: inserted.id };
+  });
+
+/** Admin views a single booking with status timeline and fabric receipt */
+export const getStaffStitchingBookingDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ bookingId: z.string().uuid() }).parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; booking?: StitchingBookingDetailView; error?: string }> => {
+    const allowed = await assertStaffStitchingAccess(context.supabase, context.userId);
+    if (!allowed) return { ok: false, error: "അനുമതിയില്ല (Access denied)" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(BOOKING_SELECT)
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (error || !row) {
+      return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    }
+
+    const [historyRes, receiptRes] = await Promise.all([
+      supabaseAdmin
+        .from("stitching_booking_status_history")
+        .select("id, from_status, to_status, note, created_at")
+        .eq("booking_id", data.bookingId)
+        .order("created_at", { ascending: true }),
+      supabaseAdmin
+        .from("stitching_fabric_receipts")
+        .select(
+          "id, received_via, collection_point_id, fabric_condition, measured_length_m, color_notes, condition_notes, received_at",
+        )
+        .eq("booking_id", data.bookingId)
+        .maybeSingle(),
+    ]);
+
+    return {
+      ok: true,
+      booking: {
+        ...mapBookingRow(row as unknown as Record<string, unknown>),
+        history: (historyRes.data ?? []).map(mapHistoryRow),
+        fabricReceipt: receiptRes.data ? mapReceiptRow(receiptRes.data) : null,
+      },
+    };
+  });
+
