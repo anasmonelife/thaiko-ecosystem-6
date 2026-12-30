@@ -284,3 +284,23 @@ export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, { ml: string; en
   home_pickup: { ml: "വീട്ടിൽ നിന്ന് പിക്കപ്പ്", en: "Home Pickup" },
   special_collection: { ml: "സ്പെഷ്യൽ കളക്ഷൻ", en: "Special Collection" },
 };
+export const ALLOWED_STITCHING_TRANSITIONS: Record<StitchingStatus, readonly StitchingStatus[]> = {
+  pending: ["confirmed", "awaiting_fabric", "cancelled"],
+  confirmed: ["awaiting_fabric", "fabric_received", "cancelled"],
+  awaiting_fabric: ["fabric_received", "cancelled"],
+  fabric_received: ["measurement_verified", "cutting", "cancelled"],
+  measurement_verified: ["cutting", "cancelled"],
+  cutting: ["stitching", "in_progress", "cancelled"],
+  stitching: ["in_progress", "quality_check", "cancelled"],
+  in_progress: ["stitching", "quality_check", "ready_for_delivery", "cancelled"],
+  quality_check: ["stitching", "in_progress", "ready_for_delivery", "cancelled"],
+  ready_for_delivery: ["delivered", "completed", "cancelled"],
+  delivered: ["completed"],
+  completed: [],
+  cancelled: [],
+};
+
+export function canTransitionStitchingStatus(from: string, to: StitchingStatus): boolean {
+  if (!(from in ALLOWED_STITCHING_TRANSITIONS)) return false;
+  return ALLOWED_STITCHING_TRANSITIONS[from as StitchingStatus].includes(to);
+}
