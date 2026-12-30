@@ -1368,11 +1368,13 @@ export type Database = {
             foreignKeyName: "thaiko_stitching_pricing_model_id_fkey"
             columns: ["model_id"]
             isOneToOne: false
-            referencedRelation: "garment_models"
+                       referencedRelation: "garment_models"
             referencedColumns: ["id"]
-                  ]
+          },
+        ]
       }
       stitching_instructions: {
+
 
         Row: {
           category_id: string
