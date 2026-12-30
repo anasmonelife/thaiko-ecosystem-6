@@ -1387,19 +1387,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_customer_order: {
+           create_stitching_booking: {
         Args: {
-          _delivery_address: string
-          _delivery_name: string
-          _delivery_panchayath_id: string
-          _delivery_phone: string
-          _delivery_ward_number: number
-          _items: Json
-          _notes?: string
-          _payment_method?: string
+          _collection_method: string
+          _collection_point_id: string | null
+          _customer_id: string
+          _customer_notes: string | null
+          _fabric_details: string | null
+          _idempotency_key: string | null
+          _measurement_id: string
+          _model_id: string
+          _model_version: number
+          _pickup_address: Json | null
+          _quantity: number
+          _requirements: string | null
         }
         Returns: string
       }
+
       current_customer_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {
