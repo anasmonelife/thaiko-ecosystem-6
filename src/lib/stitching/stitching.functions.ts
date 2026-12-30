@@ -8,10 +8,12 @@ import {
   recordFabricReceiptSchema,
   updateStitchingStatusSchema,
   upsertPricingSchema,
-  type CollectionPointView,
+   type CollectionPointView,
   type StitchingBookingView,
+  type StitchingJsonObject,
   type StitchingPricingView,
 } from "@/lib/stitching/types";
+
 
 const BOOKING_SELECT =
   "id, booking_number, booking_type, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, created_at, updated_at";
@@ -57,15 +59,17 @@ function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
     fabricDetails: row["fabric_details"] ? String(row["fabric_details"]) : null,
     requirements: row["requirements"] ? String(row["requirements"]) : null,
     collectionMethod: row["collection_method"] ? String(row["collection_method"]) : null,
-    collectionPointSnapshot: (row["collection_point_snapshot"] as Record<string, unknown> | null) ?? null,
-    pickupAddressSnapshot: (row["pickup_address_snapshot"] as Record<string, unknown> | null) ?? null,
+        collectionPointSnapshot: (row["collection_point_snapshot"] as StitchingJsonObject | null) ?? null,
+    pickupAddressSnapshot: (row["pickup_address_snapshot"] as StitchingJsonObject | null) ?? null,
+
     customerNotes: row["customer_notes"] ? String(row["customer_notes"]) : null,
     status: String(row["status"]),
     stitchingPrice: Number(row["stitching_price"] ?? 0),
     collectionCharge: Number(row["collection_charge"] ?? 0),
     additionalCharges: Number(row["additional_charges"] ?? 0),
     totalAmount: Number(row["total_amount"] ?? 0),
-    pricingSnapshot: (row["pricing_snapshot"] as Record<string, unknown> | null) ?? null,
+       pricingSnapshot: (row["pricing_snapshot"] as StitchingJsonObject | null) ?? null,
+
     createdAt: String(row["created_at"]),
     updatedAt: String(row["updated_at"]),
   };
@@ -286,15 +290,20 @@ export const updateStitchingBookingStatus = createServerFn({ method: "POST" })
 
     if (updateError) return { ok: false, error: "Status മാറ്റാൻ കഴിഞ്ഞില്ല" };
 
-    await supabaseAdmin.from("stitching_booking_status_history" as never).insert({
-      booking_id: data.bookingId,
-      from_status: current.status,
-      to_status: data.status,
-      changed_by_staff_id: context.userId,
-      note: data.note ?? null,
-    } as never);
+      const { error: historyError } = await supabaseAdmin
+      .from("stitching_booking_status_history" as never)
+      .insert({
+        booking_id: data.bookingId,
+        from_status: current.status,
+        to_status: data.status,
+        changed_by_staff_id: context.userId,
+        note: data.note ?? null,
+      } as never);
 
-    return { ok: true };
+    if (historyError) {
+      return { ok: false, error: "Status history രേഖപ്പെടുത്താൻ കഴിഞ്ഞില്ല (Could not record status history)" };
+    }
+
   });
 
 /** Staff/Admin records physical fabric receipt */
