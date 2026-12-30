@@ -1429,7 +1429,7 @@ export type Database = {
       }
 
         
-      }
+      
 
       user_roles: {
         Row: {
