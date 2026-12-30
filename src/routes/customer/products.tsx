@@ -1,34 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowLeft,
-  Loader2,
-  Package,
-  Scissors,
-  Search,
-  ShoppingBag,
-  ShoppingCart,
-} from "lucide-react";
+import { Package, Scissors, Search, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
-import { Brand } from "@/components/brand";
+import { StorefrontShell } from "@/components/customer/storefront-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addToCart, countCartItems, loadCart, saveCart } from "@/lib/cart/store";
-import { getCustomerSession } from "@/lib/customer-auth.functions";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  addToCart,
+  countCartItems,
+  loadCart,
+  saveCart,
+} from "@/lib/cart/store";
 import { listCustomerCatalogue } from "@/lib/products/catalogue.functions";
 import {
   formatINR,
@@ -36,18 +32,30 @@ import {
   type ProductCategory,
 } from "@/lib/products/types";
 
+const productsSearchSchema = z.object({
+  q: z.string().optional().catch(undefined),
+  category: z.string().optional().catch(undefined),
+  sort: z
+    .enum(["featured", "newest", "price_asc", "price_desc"])
+    .optional()
+    .catch(undefined),
+  stitching: z.enum(["yes"]).optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/customer/products")({
+  validateSearch: (search) => productsSearchSchema.parse(search),
   head: () => ({
     meta: [
-      { title: "THAIKO – ഉൽപ്പന്നങ്ങൾ (Shop & Products)" },
+      { title: "Shop Products – THAIKO" },
       {
         name: "description",
-        content: "Browse Thaiko clothing categories, prices, and stitching options.",
+        content:
+          "Browse curated Kerala fabrics and outfits with optional custom stitching.",
       },
-      { property: "og:title", content: "THAIKO – Shop & Products" },
+      { property: "og:title", content: "Shop Products – THAIKO" },
       {
         property: "og:description",
-        content: "Curated clothing with optional Thaiko stitching services.",
+        content: "Search, filter, and shop Thaiko products online.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -56,442 +64,314 @@ export const Route = createFileRoute("/customer/products")({
   component: CustomerProductsPage,
 });
 
+function effectivePrice(p: CatalogueProduct): number {
+  return p.salePrice !== null && p.salePrice < p.price ? p.salePrice : p.price;
+}
+
 function CustomerProductsPage() {
   const navigate = useNavigate();
-  const sessionFn = useServerFn(getCustomerSession);
+  const searchParams = Route.useSearch();
   const catalogueFn = useServerFn(listCustomerCatalogue);
 
-  const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
-  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
   const [cartCount, setCartCount] = useState(0);
 
-  const [activeProduct, setActiveProduct] = useState<CatalogueProduct | null>(null);
-  const [detailQty, setDetailQty] = useState(1);
-  const [detailStitching, setDetailStitching] = useState(false);
+  const query = searchParams.q ?? "";
+  const category = searchParams.category ?? "all";
+  const sort = searchParams.sort ?? "featured";
+  const stitchingOnly = searchParams.stitching === "yes";
 
   useEffect(() => {
     setCartCount(countCartItems(loadCart()));
-  }, []);
-
-  useEffect(() => {
     let active = true;
-    async function init() {
-      try {
-        const session = await sessionFn();
+    catalogueFn()
+      .then((res) => {
         if (!active) return;
-        if (!session.ok || !session.customer) {
-          void navigate({ to: "/customer/login" });
-          return;
-        }
-        const catalogue = await catalogueFn();
+        setCategories(res.categories);
+        setProducts(res.products);
+      })
+      .catch(() => {
         if (!active) return;
-        setCategories(catalogue.categories);
-        setProducts(catalogue.products);
-      } catch {
-        if (active) {
-          toast.error("ഉൽപ്പന്നങ്ങൾ ലോഡ് ചെയ്യാനായില്ല (Failed to load products)");
-        }
-      } finally {
+        toast.error("ഉൽപ്പന്നങ്ങൾ ലോഡ് ചെയ്യാനായില്ല (Failed to load products)");
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
-    void init();
+      });
     return () => {
       active = false;
     };
-  }, [sessionFn, catalogueFn, navigate]);
+  }, [catalogueFn]);
 
-  const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return products.filter((product) => {
-      const matchesCategory =
-        selectedCategoryId === "all" || product.categoryId === selectedCategoryId;
-      if (!matchesCategory) return false;
-      if (!query) return true;
-      return (
-        product.nameMl.toLowerCase().includes(query) ||
-        product.nameEn.toLowerCase().includes(query) ||
-        product.sku.toLowerCase().includes(query) ||
-        (product.categoryNameMl ?? "").toLowerCase().includes(query) ||
-        (product.categoryNameEn ?? "").toLowerCase().includes(query)
-      );
+  function updateSearch(patch: Partial<z.infer<typeof productsSearchSchema>>) {
+    void navigate({
+      to: "/customer/products",
+      search: (prev) => ({
+        ...prev,
+        ...patch,
+      }),
+      replace: true,
     });
-  }, [products, selectedCategoryId, search]);
-
-  function openProductDetail(product: CatalogueProduct) {
-    setActiveProduct(product);
-    setDetailQty(1);
-    setDetailStitching(false);
   }
 
-  function handleAddToCart(
-    product: CatalogueProduct,
-    quantity: number,
-    stitchingRequired: boolean,
-  ) {
+  const filteredProducts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = products.filter((product) => {
+      if (category !== "all" && product.categoryId !== category) return false;
+      if (stitchingOnly && !product.stitchingEligible) return false;
+      if (!q) return true;
+      return (
+        product.nameMl.toLowerCase().includes(q) ||
+        product.nameEn.toLowerCase().includes(q) ||
+        product.sku.toLowerCase().includes(q) ||
+        (product.categoryNameMl ?? "").toLowerCase().includes(q) ||
+        (product.categoryNameEn ?? "").toLowerCase().includes(q)
+      );
+    });
+
+    if (sort === "price_asc") {
+      return [...list].sort((a, b) => effectivePrice(a) - effectivePrice(b));
+    }
+    if (sort === "price_desc") {
+      return [...list].sort((a, b) => effectivePrice(b) - effectivePrice(a));
+    }
+    if (sort === "featured") {
+      return [...list].sort(
+        (a, b) => Number(b.isFeatured) - Number(a.isFeatured),
+      );
+    }
+    return list;
+  }, [products, category, stitchingOnly, query, sort]);
+
+  function handleQuickAdd(product: CatalogueProduct) {
     if (!product.inStock) {
       toast.error("സ്റ്റോക്ക് ലഭ്യമല്ല (Out of stock)");
       return;
     }
-    const safeStitching = product.stitchingEligible && stitchingRequired;
-    const next = addToCart(loadCart(), product.id, quantity, safeStitching);
+    const next = addToCart(loadCart(), product.id, 1, false);
     saveCart(next);
     setCartCount(countCartItems(next));
+    window.dispatchEvent(new Event("thk-cart-updated"));
     toast.success("കാർട്ടിലേക്ക് ചേർത്തു (Added to cart)");
-    setActiveProduct(null);
-  }
-
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </main>
-    );
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-4 py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="icon" aria-label="Back to Customer Home">
-            <Link to="/customer">
-              <ArrowLeft className="size-5" />
-            </Link>
-          </Button>
-          <Brand />
-        </div>
-
-        <Button asChild variant="outline" size="sm">
-          <Link to="/customer/cart">
-            <ShoppingCart className="mr-2 size-4" />
-            കാർട്ട് (Cart)
-            {cartCount > 0 ? (
-              <Badge variant="default" className="ml-2 px-1.5 py-0 text-xs">
-                {cartCount}
-              </Badge>
-            ) : null}
-          </Link>
-        </Button>
-      </header>
-
-      <section className="space-y-4">
+    <StorefrontShell cartCountOverride={cartCount}>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            ഉൽപ്പന്നങ്ങൾ (Shop &amp; Products)
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            ഉൽപ്പന്നങ്ങൾ (Shop Products)
           </h1>
           <p className="text-sm text-muted-foreground">
-            വസ്ത്രങ്ങൾ തിരഞ്ഞെടുക്കുക, തയ്യൽ സൗകര്യം ലഭ്യമായവയ്ക്ക് ഓർഡറിനൊപ്പം സ്റ്റിച്ചിംഗ് ചേർക്കുക.
+            {filteredProducts.length} ഉൽപ്പന്നങ്ങൾ ({filteredProducts.length} items)
           </p>
         </div>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="ഉൽപ്പന്നം തിരയുക (Search by name, category, or SKU)..."
-            className="pl-9"
-          />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <Button
-            variant={selectedCategoryId === "all" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedCategoryId("all")}
-            className="shrink-0"
-          >
-            എല്ലാം (All)
-          </Button>
-          {categories.map((cat) => (
-            <Button
-              key={cat.id}
-              variant={selectedCategoryId === cat.id ? "default" : "outline"}
-              size="sm"
-              onClick={() => setSelectedCategoryId(cat.id)}
-              className="shrink-0"
-            >
-              {cat.nameMl} ({cat.nameEn})
-            </Button>
-          ))}
-        </div>
-      </section>
-
-      {filteredProducts.length === 0 ? (
-        <Card className="rounded-2xl">
-          <CardContent className="flex flex-col items-center justify-center gap-2 py-12 text-center text-muted-foreground">
-            <Package className="size-8" />
-            <p className="font-medium text-foreground">
-              ഉൽപ്പന്നങ്ങൾ ഒന്നും കണ്ടെത്തിയില്ല (No products found)
-            </p>
-            <p className="text-sm">
-              മറ്റൊരു കാറ്റഗറിയോ തിരയൽ പദമോ ശ്രമിക്കുക.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredProducts.map((product) => {
-            const cover = product.images[0] ?? null;
-            const displayPrice = product.salePrice ?? product.price;
-            const hasDiscount =
-              product.salePrice !== null && product.salePrice < product.price;
-
-            return (
-              <Card
-                key={product.id}
-                className="flex flex-col overflow-hidden rounded-2xl border-border"
-              >
-                <button
-                  type="button"
-                  onClick={() => openProductDetail(product)}
-                  className="relative aspect-[4/3] w-full overflow-hidden bg-muted text-left"
-                >
-                  {cover ? (
-                    <img
-                      src={cover}
-                      alt={product.nameMl || product.nameEn}
-                      className="size-full object-cover transition-transform duration-200 hover:scale-105"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center text-muted-foreground">
-                      <ShoppingBag className="size-10" />
-                    </div>
-                  )}
-                  {!product.inStock ? (
-                    <Badge
-                      variant="destructive"
-                      className="absolute right-2 top-2"
-                    >
-                      സ്റ്റോക്ക് ഇല്ല (Out of stock)
-                    </Badge>
-                  ) : product.isFeatured ? (
-                    <Badge className="absolute left-2 top-2">
-                      പ്രത്യേകം (Featured)
-                    </Badge>
-                  ) : null}
-                </button>
-
-                <CardHeader className="pb-2">
-                  {product.categoryNameMl ? (
-                    <p className="text-xs text-muted-foreground">
-                      {product.categoryNameMl}
-                      {product.categoryNameEn ? ` · ${product.categoryNameEn}` : ""}
-                    </p>
-                  ) : null}
-                  <CardTitle className="text-base leading-snug">
-                    {product.nameMl || product.nameEn}
-                  </CardTitle>
-                  {product.nameMl && product.nameEn ? (
-                    <p className="text-xs text-muted-foreground">{product.nameEn}</p>
-                  ) : null}
-                </CardHeader>
-
-                <CardContent className="flex-1 space-y-2 pb-3">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-lg font-semibold text-foreground">
-                      {formatINR(displayPrice)}
-                    </span>
-                    {hasDiscount ? (
-                      <span className="text-sm text-muted-foreground line-through">
-                        {formatINR(product.price)}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {product.stitchingEligible ? (
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">
-                      <Scissors className="size-3.5" />
-                      തയ്യൽ ലഭ്യം (+{formatINR(product.stitchingPrice)})
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      തയ്യൽ ഓപ്ഷൻ ലഭ്യമല്ല (No stitching add-on)
-                    </p>
-                  )}
-                </CardContent>
-
-                <CardFooter className="gap-2 pt-0">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => openProductDetail(product)}
-                  >
-                    വിശദാംശങ്ങൾ (Details)
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    disabled={!product.inStock}
-                    onClick={() => handleAddToCart(product, 1, false)}
-                  >
-                    <ShoppingCart className="mr-1.5 size-4" />
-                    ചേർക്കുക (Add)
-                  </Button>
-                </CardFooter>
-              </Card>
-            );
-          })}
-        </section>
-      )}
-
-      <Dialog
-        open={activeProduct !== null}
-        onOpenChange={(open) => {
-          if (!open) setActiveProduct(null);
-        }}
-      >
-        {activeProduct ? (
-          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>
-                {activeProduct.nameMl || activeProduct.nameEn}
-              </DialogTitle>
-              <DialogDescription>
-                {activeProduct.nameEn}
-                {activeProduct.sku ? ` · SKU: ${activeProduct.sku}` : ""}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4">
-              {activeProduct.images[0] ? (
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
-                  <img
-                    src={activeProduct.images[0]}
-                    alt={activeProduct.nameMl || activeProduct.nameEn}
-                    className="size-full object-cover"
-                  />
-                </div>
-              ) : null}
-
-              <div className="flex items-baseline gap-2">
-                <span className="text-xl font-semibold text-foreground">
-                  {formatINR(activeProduct.salePrice ?? activeProduct.price)}
-                </span>
-                {activeProduct.salePrice !== null &&
-                activeProduct.salePrice < activeProduct.price ? (
-                  <span className="text-sm text-muted-foreground line-through">
-                    {formatINR(activeProduct.price)}
-                  </span>
-                ) : null}
-              </div>
-
-              {(activeProduct.descriptionMl || activeProduct.descriptionEn) ? (
-                <div className="space-y-1 text-sm text-muted-foreground">
-                  {activeProduct.descriptionMl ? (
-                    <p>{activeProduct.descriptionMl}</p>
-                  ) : null}
-                  {activeProduct.descriptionEn ? (
-                    <p>{activeProduct.descriptionEn}</p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <p className="text-sm text-muted-foreground">
-                സ്റ്റോക്ക് (Stock):{" "}
-                <span className="font-medium text-foreground">
-                  {activeProduct.inStock
-                    ? `${activeProduct.stockQty} എണ്ണം ലഭ്യം`
-                    : "സ്റ്റോക്ക് തീർന്നു (Out of stock)"}
-                </span>
-              </p>
-
-              {activeProduct.stitchingEligible ? (
-                <div className="flex items-start gap-3 rounded-xl border border-border bg-secondary/40 p-3">
-                  <Checkbox
-                    id="detail-stitching"
-                    checked={detailStitching}
-                    onCheckedChange={(checked) =>
-                      setDetailStitching(checked === true)
-                    }
-                  />
-                  <div className="space-y-0.5">
-                    <Label
-                      htmlFor="detail-stitching"
-                      className="flex items-center gap-1.5 font-medium"
-                    >
-                      <Scissors className="size-4" />
-                      തയ്യൽ കൂടി ചേർക്കുക (Add Stitching)
-                    </Label>
-                    <p className="text-xs text-muted-foreground">
-                      അധിക ചാർജ്: {formatINR(activeProduct.stitchingPrice)} / എണ്ണം
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex items-center gap-3">
-                <Label htmlFor="detail-qty">എണ്ണം (Qty)</Label>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                    disabled={detailQty <= 1}
-                  >
-                    −
-                  </Button>
-                  <Input
-                    id="detail-qty"
-                    type="number"
-                    min={1}
-                    max={Math.max(1, activeProduct.stockQty)}
-                    value={detailQty}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (Number.isInteger(val) && val >= 1) {
-                        setDetailQty(
-                          Math.min(val, Math.max(1, activeProduct.stockQty)),
-                        );
-                      }
-                    }}
-                    className="w-16 text-center"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-8"
-                    onClick={() =>
-                      setDetailQty((q) =>
-                        Math.min(Math.max(1, activeProduct.stockQty), q + 1),
-                      )
-                    }
-                    disabled={detailQty >= activeProduct.stockQty}
-                  >
-                    +
-                  </Button>
-                </div>
-              </div>
+        {/* Filters */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="grid gap-3 md:grid-cols-[1fr_200px_190px]">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) =>
+                  updateSearch({ q: e.target.value || undefined })
+                }
+                placeholder="തിരയുക (Search name, SKU, category)..."
+                className="pl-9"
+              />
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setActiveProduct(null)}
+            <Select
+              value={category}
+              onValueChange={(val) =>
+                updateSearch({ category: val === "all" ? undefined : val })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">എല്ലാം (All Categories)</SelectItem>
+                {categories.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id}>
+                    {cat.nameMl} · {cat.nameEn}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={sort}
+              onValueChange={(val) =>
+                updateSearch({
+                  sort:
+                    val === "featured"
+                      ? undefined
+                      : (val as "newest" | "price_asc" | "price_desc"),
+                })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Sort" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="featured">തിരഞ്ഞെടുത്തവ (Featured)</SelectItem>
+                <SelectItem value="newest">പുതിയവ (Newest)</SelectItem>
+                <SelectItem value="price_asc">വില: കുറഞ്ഞത് (Price Low–High)</SelectItem>
+                <SelectItem value="price_desc">വില: കൂടിയത് (Price High–Low)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="stitching-filter"
+                checked={stitchingOnly}
+                onCheckedChange={(checked) =>
+                  updateSearch({ stitching: checked === true ? "yes" : undefined })
+                }
+              />
+              <Label
+                htmlFor="stitching-filter"
+                className="flex cursor-pointer items-center gap-1.5 text-sm"
               >
-                അടയ്ക്കുക (Close)
-              </Button>
+                <Scissors className="size-3.5 text-primary" />
+                തയ്യൽ യോഗ്യമായവ മാത്രം (Stitching-eligible only)
+              </Label>
+            </div>
+
+            {query || category !== "all" || stitchingOnly || sort !== "featured" ? (
               <Button
-                disabled={!activeProduct.inStock}
+                variant="ghost"
+                size="sm"
                 onClick={() =>
-                  handleAddToCart(activeProduct, detailQty, detailStitching)
+                  void navigate({ to: "/customer/products", search: {} })
                 }
               >
-                <ShoppingCart className="mr-2 size-4" />
-                കാർട്ടിലേക്ക് ചേർക്കുക (Add to Cart)
+                ഫിൽട്ടർ നീക്കുക (Clear filters)
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        ) : null}
-      </Dialog>
-    </main>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Grid */}
+        {loading ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <div
+                key={n}
+                className="aspect-[4/5] animate-pulse rounded-2xl bg-muted"
+              />
+            ))}
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <Card className="rounded-2xl">
+            <CardContent className="py-12 text-center text-sm text-muted-foreground">
+              ഈ ഫിൽട്ടറിന് ഉൽപ്പന്നങ്ങൾ ലഭ്യമല്ല (No matching products found).
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {filteredProducts.map((product) => {
+              const image = product.images[0];
+              const hasDiscount =
+                product.salePrice !== null && product.salePrice < product.price;
+
+              return (
+                <Card
+                  key={product.id}
+                  className="flex h-full flex-col overflow-hidden rounded-2xl border-border"
+                >
+                  <Link
+                    to="/customer/products/$productId"
+                    params={{ productId: product.id }}
+                    className="group relative aspect-[4/5] w-full overflow-hidden bg-muted"
+                  >
+                    {image ? (
+                      <img
+                        src={image}
+                        alt={product.nameEn}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                        <Package className="size-10 opacity-40" />
+                      </div>
+                    )}
+                    <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1">
+                      {!product.inStock ? (
+                        <Badge variant="destructive" className="text-xs">
+                          സ്റ്റോക്കില്ല (Out)
+                        </Badge>
+                      ) : hasDiscount ? (
+                        <Badge variant="default" className="text-xs">
+                          ഓഫർ (Offer)
+                        </Badge>
+                      ) : null}
+                      {product.stitchingEligible ? (
+                        <Badge variant="secondary" className="text-xs">
+                          <Scissors className="mr-1 size-3" />
+                          തയ്യൽ
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </Link>
+
+                  <CardContent className="flex-1 space-y-1 p-3.5">
+                    <Link
+                      to="/customer/products/$productId"
+                      params={{ productId: product.id }}
+                      className="block hover:text-primary"
+                    >
+                      <p className="line-clamp-1 text-sm font-semibold">
+                        {product.nameMl}
+                      </p>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                        {product.nameEn}
+                      </p>
+                    </Link>
+
+                    <div className="flex items-baseline gap-2 pt-1">
+                      <span className="font-bold text-primary">
+                        {formatINR(effectivePrice(product))}
+                      </span>
+                      {hasDiscount ? (
+                        <span className="text-xs text-muted-foreground line-through">
+                          {formatINR(product.price)}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {product.stitchingEligible && product.stitchingPrice > 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        + തയ്യൽ (Stitching): {formatINR(product.stitchingPrice)}
+                      </p>
+                    ) : null}
+                  </CardContent>
+
+                  <CardFooter className="p-3.5 pt-0">
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={!product.inStock}
+                      onClick={() => handleQuickAdd(product)}
+                    >
+                      <ShoppingCart className="mr-1.5 size-4" />
+                      {product.inStock
+                        ? "കാർട്ടിലേക്ക് (Add)"
+                        : "സ്റ്റോക്കില്ല (Sold Out)"}
+                    </Button>
+                  </CardFooter>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </StorefrontShell>
   );
 }
