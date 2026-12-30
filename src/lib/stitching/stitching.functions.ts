@@ -5,11 +5,13 @@ import { normalizeMobile } from "@/lib/phone";
 import { canManageStitching, type AppRole } from "@/lib/roles";
 import {
   COLLECTION_METHODS,
+  canTransitionStitchingStatus,
   createStitchingBookingSchema,
   recordFabricReceiptSchema,
   updateStitchingStatusSchema,
   upsertCollectionPointSchema,
-  upsertPricingSchema, 
+  upsertPricingSchema,
+
   type AdminCollectionPointView,
   type CollectionMethod,
   type CollectionPointView,
