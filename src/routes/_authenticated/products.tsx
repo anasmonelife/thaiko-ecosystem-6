@@ -251,6 +251,9 @@ function ProductsPage() {
       isActive: form.isActive,
       isFeatured: form.isFeatured,
       sortOrder: Number(form.sortOrder || "0"),
+            stitchingEligible: form.stitchingEligible,
+      stitchingPrice: form.stitchingEligible ? Number(form.stitchingPrice || "0") : 0,
+
     });
 
     if (!parsed.success) {
@@ -410,6 +413,12 @@ function ProductsPage() {
                     {!product.isActive ? (
                       <Badge variant="outline">{bi("നിർജ്ജീവം", "Inactive")}</Badge>
                     ) : null}
+                                        {product.stitchingEligible ? (
+                      <Badge variant="outline">
+                        {bi("തയ്യൽ ലഭ്യം", "Stitching")} · {formatINR(product.stitchingPrice)}
+                      </Badge>
+                    ) : null}
+
                   </div>
                   <p className="text-xs text-muted-foreground">
                     SKU: {product.sku}
@@ -672,6 +681,36 @@ function ProductsPage() {
                 />
                 {bi("ഫീച്ചേർഡ്", "Featured")}
               </label>
+                            <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={form.stitchingEligible}
+                  onCheckedChange={(checked) =>
+                    setForm((p) => ({
+                      ...p,
+                      stitchingEligible: checked,
+                      stitchingPrice: checked ? p.stitchingPrice : "0",
+                    }))
+                  }
+                />
+                {bi("തയ്യൽ ലഭ്യമാണ്", "Stitching Eligible")}
+              </label>
+            {form.stitchingEligible ? (
+              <div className="space-y-1.5 sm:max-w-xs">
+                <Label htmlFor="prod-stitching-price">
+                  {bi("തയ്യൽ ചാർജ് (₹)", "Stitching Price (INR)")}
+                </Label>
+                <Input
+                  id="prod-stitching-price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.stitchingPrice}
+                  onChange={(e) => setForm((p) => ({ ...p, stitchingPrice: e.target.value }))}
+                  required
+                />
+              </div>
+            ) : null}
+
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
