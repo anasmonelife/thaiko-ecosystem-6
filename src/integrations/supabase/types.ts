@@ -1,6 +1,6 @@
 export type Json =
   | string
-  | number
+  | number 
   | boolean
   | null
   | { [key: string]: Json | undefined }
