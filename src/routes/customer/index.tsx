@@ -421,25 +421,41 @@ function CustomerStorefrontHome() {
         </div>
       </section>
 
-      {/* Shop by Category */}
-      {categories.length > 0 ? (
-        <section className="mx-auto max-w-6xl px-4 py-12">
-          <div className="mb-6 flex items-end justify-between gap-4">
+           {/* Shop by Category */}
+      {loading || categoryShowcase.length > 0 ? (
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="mb-6 flex items-end justify-between gap-4 sm:mb-8">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 വിഭാഗങ്ങൾ (Shop by Category)
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Browse styles by garment category
+              <p className="mt-1 text-sm text-muted-foreground">
+                വസ്ത്ര വിഭാഗം അനുസരിച്ച് തിരഞ്ഞെടുക്കൂ (Browse styles by garment category)
               </p>
             </div>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="shrink-0">
               <Link to="/customer/products">
                 എല്ലാം കാണുക (View All)
                 <ArrowRight className="ml-1 size-4" />
               </Link>
             </Button>
           </div>
+
+          <div
+            className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-4 xl:grid-cols-5"
+            aria-label="Shop by Category"
+          >
+            {loading
+              ? Array.from({ length: 5 }).map((_, i) => (
+                  <CategoryCardSkeleton key={i} />
+                ))
+              : categoryShowcase.map((item) => (
+                  <CategoryCard key={item.category.id} {...item} />
+                ))}
+          </div>
+        </section>
+      ) : null}
+
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {categories.map((cat) => {
