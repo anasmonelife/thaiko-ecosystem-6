@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import logo from "@/assets/brand/thaiko-logo.png.asset.json";
 import { cn } from "@/lib/utils";
 
 export function Brand({ className }: { className?: string }) {
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      setFailed(true);
+    }
+  }, []);
 
   if (failed) {
     return (
@@ -20,6 +28,7 @@ export function Brand({ className }: { className?: string }) {
 
   return (
     <img
+      ref={imgRef}
       src={logo.url}
       alt="Thaiko – Tailor on your door steps"
       width={720}
