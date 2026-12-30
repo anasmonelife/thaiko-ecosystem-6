@@ -4,8 +4,8 @@ export type Json =
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[] 
- 
+  | Json[]
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -1013,99 +1013,158 @@ export type Database = {
         }
         Relationships: []
       }
+      stitching_booking_status_history: {
+        Row: {
+          booking_id: string
+          changed_by_customer_id: string | null
+          changed_by_staff_id: string | null
+          created_at: string
+          from_status: string | null
+          id: string
+          note: string | null
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id: string
+          changed_by_customer_id?: string | null
+          changed_by_staff_id?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_status: string
+        }
+        Update: {
+          booking_id?: string
+          changed_by_customer_id?: string | null
+          changed_by_staff_id?: string | null
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string | null
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_booking_status_history_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "stitching_bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_booking_status_history_changed_by_customer_id_fkey"
+            columns: ["changed_by_customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stitching_bookings: {
         Row: {
+          additional_charges: number
           booking_number: string
           booking_type: string
+          collection_charge: number
+          collection_method: string | null
+          collection_point_id: string | null
+          collection_point_snapshot: Json | null
           created_at: string
           customer_id: string
+          customer_notes: string | null
+          fabric_details: string | null
           fabric_notes: string | null
+          fabric_source: string
           id: string
+          idempotency_key: string | null
           measurement_id: string | null
           model_id: string
           model_version: number
           order_id: string | null
           order_item_id: string | null
-          requirements: string | null
-          status: string
-          updated_at: string
-                    additional_charges: number
-          collection_charge: number
-          collection_method: string | null
-          collection_point_id: string | null
-          collection_point_snapshot: Json | null
-          customer_notes: string | null
-          fabric_details: string | null
-          idempotency_key: string | null
           pickup_address_snapshot: Json | null
+          pricing_id: string | null
           pricing_snapshot: Json | null
           quantity: number
+          requirements: string | null
+          status: string
           stitching_price: number
           total_amount: number
-
+          updated_at: string
         }
         ComputedFields: never
         Insert: {
+          additional_charges?: number
           booking_number?: string
           booking_type: string
+          collection_charge?: number
+          collection_method?: string | null
+          collection_point_id?: string | null
+          collection_point_snapshot?: Json | null
           created_at?: string
           customer_id: string
+          customer_notes?: string | null
+          fabric_details?: string | null
           fabric_notes?: string | null
+          fabric_source?: string
           id?: string
+          idempotency_key?: string | null
           measurement_id?: string | null
           model_id: string
           model_version: number
           order_id?: string | null
           order_item_id?: string | null
+          pickup_address_snapshot?: Json | null
+          pricing_id?: string | null
+          pricing_snapshot?: Json | null
+          quantity?: number
           requirements?: string | null
           status?: string
+          stitching_price?: number
+          total_amount?: number
           updated_at?: string
-                    additional_charges?: number
+        }
+        Update: {
+          additional_charges?: number
+          booking_number?: string
+          booking_type?: string
           collection_charge?: number
           collection_method?: string | null
           collection_point_id?: string | null
           collection_point_snapshot?: Json | null
-          customer_notes?: string | null
-          fabric_details?: string | null
-          idempotency_key?: string | null
-          pickup_address_snapshot?: Json | null
-          pricing_snapshot?: Json | null
-          quantity?: number
-          stitching_price?: number
-          total_amount?: number
-
-        }
-        Update: {
-          booking_number?: string
-          booking_type?: string
           created_at?: string
           customer_id?: string
+          customer_notes?: string | null
+          fabric_details?: string | null
           fabric_notes?: string | null
+          fabric_source?: string
           id?: string
+          idempotency_key?: string | null
           measurement_id?: string | null
           model_id?: string
           model_version?: number
           order_id?: string | null
           order_item_id?: string | null
-          requirements?: string | null
-          status?: string
-          updated_at?: string
-                    additional_charges?: number
-          collection_charge?: number
-          collection_method?: string | null
-          collection_point_id?: string | null
-          collection_point_snapshot?: Json | null
-          customer_notes?: string | null
-          fabric_details?: string | null
-          idempotency_key?: string | null
           pickup_address_snapshot?: Json | null
+          pricing_id?: string | null
           pricing_snapshot?: Json | null
           quantity?: number
+          requirements?: string | null
+          status?: string
           stitching_price?: number
           total_amount?: number
-
+          updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stitching_bookings_collection_point_id_fkey"
+            columns: ["collection_point_id"]
+            isOneToOne: false
+            referencedRelation: "thaiko_collection_points"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stitching_bookings_customer_id_fkey"
             columns: ["customer_id"]
@@ -1141,43 +1200,11 @@ export type Database = {
             referencedRelation: "order_items"
             referencedColumns: ["id"]
           },
-        ]
-      }
-           stitching_booking_status_history: {
-        Row: {
-          booking_id: string
-          changed_by_staff_id: string | null
-          created_at: string
-          from_status: string | null
-          id: string
-          note: string | null
-          to_status: string
-        }
-        ComputedFields: never
-        Insert: {
-          booking_id: string
-          changed_by_staff_id?: string | null
-          created_at?: string
-          from_status?: string | null
-          id?: string
-          note?: string | null
-          to_status: string
-        }
-        Update: {
-          booking_id?: string
-          changed_by_staff_id?: string | null
-          created_at?: string
-          from_status?: string | null
-          id?: string
-          note?: string | null
-          to_status?: string
-        }
-        Relationships: [
           {
-            foreignKeyName: "stitching_booking_status_history_booking_id_fkey"
-            columns: ["booking_id"]
+            foreignKeyName: "stitching_bookings_pricing_id_fkey"
+            columns: ["pricing_id"]
             isOneToOne: false
-            referencedRelation: "stitching_bookings"
+            referencedRelation: "thaiko_stitching_pricing"
             referencedColumns: ["id"]
           },
         ]
@@ -1195,7 +1222,6 @@ export type Database = {
           received_at: string
           received_by: string | null
           received_via: string
-          updated_at: string
         }
         ComputedFields: never
         Insert: {
@@ -1210,7 +1236,6 @@ export type Database = {
           received_at?: string
           received_by?: string | null
           received_via: string
-          updated_at?: string
         }
         Update: {
           booking_id?: string
@@ -1224,7 +1249,6 @@ export type Database = {
           received_at?: string
           received_by?: string | null
           received_via?: string
-          updated_at?: string
         }
         Relationships: [
           {
@@ -1243,11 +1267,66 @@ export type Database = {
           },
         ]
       }
+      stitching_instructions: {
+        Row: {
+          category_id: string
+          created_at: string
+          created_by: string | null
+          estimated_minutes: number | null
+          id: string
+          instructions: string
+          is_active: boolean
+          sort_order: number
+          stage: string
+          title_en: string
+          title_ml: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en: string
+          title_ml: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          created_by?: string | null
+          estimated_minutes?: number | null
+          id?: string
+          instructions?: string
+          is_active?: boolean
+          sort_order?: number
+          stage?: string
+          title_en?: string
+          title_ml?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stitching_instructions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "garment_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       thaiko_collection_points: {
         Row: {
           address: string
           contact_phone: string | null
           created_at: string
+          created_by: string | null
           id: string
           is_active: boolean
           name_en: string
@@ -1263,6 +1342,7 @@ export type Database = {
           address: string
           contact_phone?: string | null
           created_at?: string
+          created_by?: string | null
           id?: string
           is_active?: boolean
           name_en: string
@@ -1277,6 +1357,7 @@ export type Database = {
           address?: string
           contact_phone?: string | null
           created_at?: string
+          created_by?: string | null
           id?: string
           is_active?: boolean
           name_en?: string
@@ -1368,71 +1449,11 @@ export type Database = {
             foreignKeyName: "thaiko_stitching_pricing_model_id_fkey"
             columns: ["model_id"]
             isOneToOne: false
-                       referencedRelation: "garment_models"
+            referencedRelation: "garment_models"
             referencedColumns: ["id"]
           },
         ]
       }
-      stitching_instructions: {
-
-
-        Row: {
-          category_id: string
-          created_at: string
-          created_by: string | null
-          estimated_minutes: number | null
-          id: string
-          instructions: string
-          is_active: boolean
-          sort_order: number
-          stage: string
-          title_en: string
-          title_ml: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          category_id: string
-          created_at?: string
-          created_by?: string | null
-          estimated_minutes?: number | null
-          id?: string
-          instructions?: string
-          is_active?: boolean
-          sort_order?: number
-          stage?: string
-          title_en: string
-          title_ml: string
-          updated_at?: string
-        }
-        Update: {
-          category_id?: string
-          created_at?: string
-          created_by?: string | null
-          estimated_minutes?: number | null
-          id?: string
-          instructions?: string
-          is_active?: boolean
-          sort_order?: number
-          stage?: string
-          title_en?: string
-          title_ml?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "stitching_instructions_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "garment_categories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-
-        
-      
-
       user_roles: {
         Row: {
           created_at: string
@@ -1460,24 +1481,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-           create_stitching_booking: {
-        Args: {
-          _collection_method: string
-          _collection_point_id: string | null
-          _customer_id: string
-          _customer_notes: string | null
-          _fabric_details: string | null
-          _idempotency_key: string | null
-          _measurement_id: string
-          _model_id: string
-          _model_version: number
-          _pickup_address: Json | null
-          _quantity: number
-          _requirements: string | null
-        }
-        Returns: string
-      }
-            create_customer_order: {
+      create_customer_order: {
         Args: {
           _delivery_address: string
           _delivery_name: string
@@ -1490,8 +1494,23 @@ export type Database = {
         }
         Returns: string
       }
-
-
+      create_stitching_booking: {
+        Args: {
+          _collection_method: string
+          _collection_point_id: string
+          _customer_id: string
+          _customer_notes: string
+          _fabric_details: string
+          _idempotency_key: string
+          _measurement_id: string
+          _model_id: string
+          _model_version: number
+          _pickup_address: Json
+          _quantity: number
+          _requirements: string
+        }
+        Returns: string
+      }
       current_customer_id: { Args: Record<PropertyKey, never>; Returns: string }
       has_role: {
         Args: {
