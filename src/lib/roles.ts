@@ -64,3 +64,7 @@ export function canManageProducts(roles: readonly AppRole[]): boolean {
 export function canManageOrders(roles: readonly AppRole[]): boolean {
   return isAdminRole(roles);
 }
+/** Only Super Admin and Admin can manage independent stitching bookings and pricing. */
+export function canManageStitching(roles: readonly AppRole[]): boolean {
+  return isAdminRole(roles);
+}
