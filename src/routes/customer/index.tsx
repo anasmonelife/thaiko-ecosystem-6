@@ -4,12 +4,18 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
   CheckCircle2,
+  Columns2,
+  Flower2,
+  Moon,
   Package,
   Ruler,
   Scissors,
+  Shirt,
   ShoppingBag,
   Sparkles,
+  Tag,
   Truck,
+  type LucideIcon,
 } from "lucide-react";
 
 import { StorefrontShell } from "@/components/customer/storefront-shell";
