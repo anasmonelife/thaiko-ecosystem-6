@@ -10,7 +10,7 @@ export const ORDER_STATUSES = [
   "confirmed",
   "in_progress",
   "ready",
-  "delivered",
+  "delivered", 
   "cancelled",
 ] as const;
 
