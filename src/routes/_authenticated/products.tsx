@@ -185,6 +185,9 @@ function ProductsPage() {
       isActive: product.isActive,
       isFeatured: product.isFeatured,
       sortOrder: String(product.sortOrder),
+            stitchingEligible: product.stitchingEligible,
+      stitchingPrice: String(product.stitchingPrice),
+
     });
     setDialogOpen(true);
   }
