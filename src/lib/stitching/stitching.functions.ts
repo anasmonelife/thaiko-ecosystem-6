@@ -4,15 +4,27 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeMobile } from "@/lib/phone";
 import { canManageStitching, type AppRole } from "@/lib/roles";
 import {
+  COLLECTION_METHODS,
   createStitchingBookingSchema,
   recordFabricReceiptSchema,
   updateStitchingStatusSchema,
+  upsertCollectionPointSchema,
   upsertPricingSchema,
-   type CollectionPointView,
+  type AdminCollectionPointView,
+  type CollectionMethod,
+  type CollectionPointView,
+  type FabricCondition,
+  type FabricReceiptView,
+  type StitchingBookingDetailView,
   type StitchingBookingView,
+  type StitchingCollectionChargeOption,
   type StitchingJsonObject,
+  type StitchingMeasurementOption,
+  type StitchingModelOption,
   type StitchingPricingView,
+  type StitchingStatusHistoryView,
 } from "@/lib/stitching/types";
+
 
 
 const BOOKING_SELECT =
