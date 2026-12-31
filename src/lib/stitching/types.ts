@@ -49,6 +49,33 @@ export const pickupAddressSchema = z.object({
   address: z.string().trim().min(5, "വിലാസം നൽകുക (Enter address)").max(500),
 });
 
+export const createSimpleStitchingRequestSchema = z
+  .object({
+    panchayathId: z.string().uuid("പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Select panchayath)"),
+    collectionMethod: z.enum(COLLECTION_METHODS),
+    collectionPointId: z.string().uuid().nullable().optional(),
+    pickupAddress: pickupAddressSchema.nullable().optional(),
+    idempotencyKey: z.string().trim().min(8).max(128),
+  })
+  .superRefine((val, ctx) => {
+    if (val.collectionMethod === "collection_point" && !val.collectionPointId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["collectionPointId"],
+        message: "കളക്ഷൻ പോയിന്റ് തിരഞ്ഞെടുക്കുക (Select a collection point)",
+      });
+    }
+    if (val.collectionMethod !== "collection_point" && !val.pickupAddress) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pickupAddress"],
+        message: "പിക്കപ്പ് വിലാസം നൽകുക (Enter pickup address)",
+      });
+    }
+  });
+
+
+
 export const createStitchingBookingSchema = z
   .object({
     modelId: z.string().trim().min(1, "മോഡൽ തിരഞ്ഞെടുക്കുക (Select model)").max(120),
