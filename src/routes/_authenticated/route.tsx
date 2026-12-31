@@ -107,6 +107,22 @@ const NAV: {
   visibleTo: canManageOrders,
 },
 
+  {
+    to: "/expert/stitching",
+    icon: Ruler,
+    ml: "അളവെടുപ്പ് ചുമതലകൾ",
+    en: "Measurement Tasks",
+    visibleTo: canViewExpertDashboard,
+  },
+  {
+    to: "/tailor/stitching",
+    icon: Scissors,
+    ml: "തയ്യൽ ജോലികൾ",
+    en: "Tailor Jobs",
+    visibleTo: canViewTailorDashboard,
+  },
+
+  
 ];
 
 function AuthenticatedLayout() {
