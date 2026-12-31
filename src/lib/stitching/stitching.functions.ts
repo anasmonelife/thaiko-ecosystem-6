@@ -945,4 +945,607 @@ export const getStaffStitchingBookingDetail = createServerFn({ method: "GET" })
       },
     };
   });
+async function getCallerRoles(
+  supabase: { from: (t: "user_roles") => unknown },
+  userId: string,
+): Promise<AppRole[]> {
+  const client = supabase as {
+    from: (t: "user_roles") => {
+      select: (c: string) => {
+        eq: (col: string, val: string) => Promise<{ data: Array<{ role: string }> | null }>;
+      };
+    };
+  };
+  const { data } = await client.from("user_roles").select("role").eq("user_id", userId);
+  return (data ?? []).map((r) => r.role as AppRole);
+}
+
+async function enrichBookings(
+  rows: Array<Record<string, unknown>>,
+): Promise<StitchingBookingView[]> {
+  const mapped = rows.map(mapBookingRow);
+  if (mapped.length === 0) return mapped;
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const panchayathIds = Array.from(
+    new Set(mapped.map((b) => b.panchayathId).filter((v): v is string => Boolean(v))),
+  );
+  const customerIds = Array.from(
+    new Set(mapped.map((b) => b.customerId).filter((v): v is string => Boolean(v))),
+  );
+  const staffIds = Array.from(
+    new Set(
+      mapped
+        .flatMap((b) => [b.assignedMeasurementExpertId, b.assignedTailorId])
+        .filter((v): v is string => Boolean(v)),
+    ),
+  );
+
+  const [panchayathRes, customerRes, staffRes] = await Promise.all([
+    panchayathIds.length > 0
+      ? supabaseAdmin.from("panchayaths").select("id, name").in("id", panchayathIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; name: string }> }),
+    customerIds.length > 0
+      ? supabaseAdmin.from("customers").select("id, full_name, phone").in("id", customerIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; full_name: string; phone: string | null }> }),
+    staffIds.length > 0
+      ? supabaseAdmin.from("profiles").select("id, full_name").in("id", staffIds)
+      : Promise.resolve({ data: [] as Array<{ id: string; full_name: string }> }),
+  ]);
+
+  const panchayathMap = new Map((panchayathRes.data ?? []).map((p) => [p.id, p.name]));
+  const customerMap = new Map(
+    (customerRes.data ?? []).map((c) => [c.id, { name: c.full_name, phone: c.phone }]),
+  );
+  const staffMap = new Map((staffRes.data ?? []).map((s) => [s.id, s.full_name]));
+
+  return mapped.map((b) => {
+    const cust = b.customerId ? customerMap.get(b.customerId) : undefined;
+    return {
+      ...b,
+      panchayathName: b.panchayathId ? (panchayathMap.get(b.panchayathId) ?? null) : null,
+      customerName: cust?.name ?? null,
+      customerPhone: cust?.phone ?? null,
+      assignedMeasurementExpertName: b.assignedMeasurementExpertId
+        ? (staffMap.get(b.assignedMeasurementExpertId) ?? null)
+        : null,
+      assignedTailorName: b.assignedTailorId ? (staffMap.get(b.assignedTailorId) ?? null) : null,
+    };
+  });
+}
+
+/** List measurement experts and tailors in the same panchayath */
+export const listPanchayathStaff = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ panchayathId: z.string().uuid() }).parse(input),
+  )
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{
+      ok: boolean;
+      experts: PanchayathStaffOption[];
+      tailors: PanchayathStaffOption[];
+      error?: string;
+    }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      const isAdmin = canManageStitching(roles);
+      const isExpert = roles.includes("measurement_expert");
+      if (!isAdmin && !isExpert) {
+        return { ok: false, experts: [], tailors: [], error: "അനുമതിയില്ല (Forbidden)" };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+      if (!isAdmin && isExpert) {
+        const { data: meProfile } = await supabaseAdmin
+          .from("profiles")
+          .select("panchayath_id")
+          .eq("id", context.userId)
+          .maybeSingle();
+        if (meProfile?.panchayath_id !== data.panchayathId) {
+          return {
+            ok: false,
+            experts: [],
+            tailors: [],
+            error: "നിങ്ങളുടെ പഞ്ചായത്തിലെ ജീവനക്കാരെ മാത്രമേ കാണാനാകൂ (Panchayath mismatch)",
+          };
+        }
+      }
+
+      const { data: profiles } = await supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, phone, panchayath_id")
+        .eq("panchayath_id", data.panchayathId)
+        .order("full_name", { ascending: true });
+
+      const staffList = profiles ?? [];
+      if (staffList.length === 0) return { ok: true, experts: [], tailors: [] };
+
+      const { data: roleRows } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id, role")
+        .in(
+          "user_id",
+          staffList.map((s) => s.id),
+        );
+
+      const experts: PanchayathStaffOption[] = [];
+      const tailors: PanchayathStaffOption[] = [];
+
+      for (const s of staffList) {
+        const userRoles = (roleRows ?? [])
+          .filter((r) => r.user_id === s.id)
+          .map((r) => String(r.role));
+        if (userRoles.includes("measurement_expert")) {
+          experts.push({
+            id: s.id,
+            fullName: s.full_name,
+            phone: s.phone,
+            panchayathId: s.panchayath_id,
+            role: "measurement_expert",
+          });
+        }
+        if (userRoles.includes("tailor")) {
+          tailors.push({
+            id: s.id,
+            fullName: s.full_name,
+            phone: s.phone,
+            panchayathId: s.panchayath_id,
+            role: "tailor",
+          });
+        }
+      }
+
+      return { ok: true, experts, tailors };
+    },
+  );
+
+/** Admin assigns a same-panchayath Measurement Expert to a booking */
+export const assignMeasurementExpert = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => assignMeasurementExpertSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    if (!canManageStitching(roles)) {
+      return { ok: false, error: "അഡ്മിൻ അനുമതി ആവശ്യമാണ് (Admin only)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, panchayath_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!booking.panchayath_id) {
+      return { ok: false, error: "ഈ ബുക്കിംഗിന് പഞ്ചായത്ത് നൽകിയിട്ടില്ല (Booking has no panchayath)" };
+    }
+
+    const [expertProfileRes, expertRolesRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, panchayath_id, full_name")
+        .eq("id", data.expertId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", data.expertId),
+    ]);
+
+    const expertProfile = expertProfileRes.data;
+    const expertHasRole = (expertRolesRes.data ?? []).some((r) => r.role === "measurement_expert");
+    if (!expertProfile || !expertHasRole) {
+      return { ok: false, error: "സാധുവായ മെഷർമെന്റ് എക്സ്പെർട്ട് അല്ല (Invalid expert)" };
+    }
+    if (expertProfile.panchayath_id !== booking.panchayath_id) {
+      return {
+        ok: false,
+        error: "ഒരേ പഞ്ചായത്തിലെ എക്സ്പെർട്ടിനെ മാത്രമേ നിയോഗിക്കാനാകൂ (Expert must belong to the same panchayath)",
+      };
+    }
+
+    const nextStatus = booking.status === "pending" ? "expert_assigned" : booking.status;
+
+    const { error: updateError } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        assigned_measurement_expert_id: data.expertId,
+        measurement_expert_accepted_at: null,
+        status: nextStatus,
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (updateError) {
+      return { ok: false, error: "എക്സ്പെർട്ടിനെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign expert)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: nextStatus,
+      changed_by_staff_id: context.userId,
+      note: data.note ?? `Assigned measurement expert: ${expertProfile.full_name}`,
+    });
+
+    return { ok: true };
+  });
+
+/** List bookings for the Measurement Expert dashboard (strictly scoped by panchayath for experts) */
+export const listExpertBookings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({
+      context,
+    }): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      const isAdmin = canManageStitching(roles);
+      const isExpert = roles.includes("measurement_expert");
+      if (!isAdmin && !isExpert) {
+        return { ok: false, bookings: [], error: "അനുമതിയില്ല (Forbidden)" };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let query = supabaseAdmin
+        .from("stitching_bookings")
+        .select(BOOKING_SELECT)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (!isAdmin) {
+        query = query.eq("assigned_measurement_expert_id", context.userId);
+      } else {
+        query = query.not("assigned_measurement_expert_id", "is", null);
+      }
+
+      const { data: rows, error } = await query;
+      if (error || !rows) {
+        return { ok: false, bookings: [], error: "വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Failed to load)" };
+      }
+
+      const enriched = await enrichBookings(rows as unknown as Array<Record<string, unknown>>);
+      return { ok: true, bookings: enriched };
+    },
+  );
+
+/** Assigned Measurement Expert accepts a measurement request */
+export const acceptExpertBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => acceptExpertBookingSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isExpert = roles.includes("measurement_expert");
+    if (!isAdmin && !isExpert) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, assigned_measurement_expert_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (!canTransitionStitchingStatus(booking.status, "measurement_in_progress")) {
+      return { ok: false, error: "ഈ സ്റ്റാറ്റസിൽ സ്വീകരിക്കാനാവില്ല (Invalid status transition)" };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        measurement_expert_accepted_at: new Date().toISOString(),
+        status: "measurement_in_progress",
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "സ്വീകരിക്കാൻ കഴിഞ്ഞില്ല (Could not accept booking)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: "measurement_in_progress",
+      changed_by_staff_id: context.userId,
+      note: "Measurement expert accepted the request",
+    });
+
+    return { ok: true };
+  });
+
+/** Load published models + customer measurements for completing a booking measurement */
+export const getExpertBookingOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ customerId: z.string().uuid() }).parse(input))
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: boolean; options: ExpertBookingOptions; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      if (!canManageStitching(roles) && !roles.includes("measurement_expert")) {
+        return {
+          ok: false,
+          options: { models: [], measurements: [] },
+          error: "അനുമതിയില്ല (Forbidden)",
+        };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const [modelsRes, measRes] = await Promise.all([
+        supabaseAdmin
+          .from("garment_models")
+          .select("id, code, name, published_version")
+          .eq("status", "published")
+          .order("name", { ascending: true }),
+        supabaseAdmin
+          .from("customer_measurements")
+          .select("id, model_id, model_version, unit, status, measured_at")
+          .eq("customer_id", data.customerId)
+          .order("measured_at", { ascending: false }),
+      ]);
+
+      return {
+        ok: true,
+        options: {
+          models: (modelsRes.data ?? []).map((m) => ({
+            id: m.id,
+            code: m.code,
+            name: m.name,
+            publishedVersion: m.published_version ?? 1,
+          })),
+          measurements: (measRes.data ?? []).map((m) => ({
+            id: m.id,
+            modelId: m.model_id,
+            modelVersion: m.model_version,
+            unit: m.unit,
+            status: m.status,
+            measuredAt: m.measured_at,
+          })),
+        },
+      };
+    },
+  );
+
+/** Assigned Measurement Expert links model + measurement and sets stitching price */
+export const completeExpertMeasurement = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => completeExpertMeasurementSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isExpert = roles.includes("measurement_expert");
+    if (!isAdmin && !isExpert) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select(
+        "id, status, assigned_measurement_expert_id, collection_charge, additional_charges",
+      )
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (!canTransitionStitchingStatus(booking.status, "measurement_completed")) {
+      return {
+        ok: false,
+        error: "ആദ്യം അഭ്യർത്ഥന സ്വീകരിക്കുക (Accept the request before completing measurement)",
+      };
+    }
+
+    const totalAmount =
+      Number(data.stitchingPrice) +
+      Number(booking.collection_charge ?? 0) +
+      Number(booking.additional_charges ?? 0);
+
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        model_id: data.modelId,
+        model_version: data.modelVersion,
+        measurement_id: data.measurementId,
+        stitching_price: data.stitchingPrice,
+        total_amount: totalAmount,
+        status: "measurement_completed",
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "അളവ് വിവരങ്ങൾ സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not save measurement)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: "measurement_completed",
+      changed_by_staff_id: context.userId,
+      note:
+        data.note ??
+        `Measurement completed: ${data.modelId} (v${data.modelVersion}), ₹${data.stitchingPrice}`,
+    });
+
+    return { ok: true };
+  });
+
+/** Admin OR assigned Measurement Expert assigns a same-panchayath Tailor */
+export const assignTailor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => assignTailorSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isExpert = roles.includes("measurement_expert");
+    if (!isAdmin && !isExpert) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, panchayath_id, assigned_measurement_expert_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!booking.panchayath_id) {
+      return { ok: false, error: "ഈ ബുക്കിംഗിന് പഞ്ചായത്ത് നൽകിയിട്ടില്ല (Booking has no panchayath)" };
+    }
+    if (!isAdmin && booking.assigned_measurement_expert_id !== context.userId) {
+      return { ok: false, error: "ഈ ബുക്കിംഗ് നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+
+    const [tailorProfileRes, tailorRolesRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, panchayath_id, full_name")
+        .eq("id", data.tailorId)
+        .maybeSingle(),
+      supabaseAdmin.from("user_roles").select("role").eq("user_id", data.tailorId),
+    ]);
+
+    const tailorProfile = tailorProfileRes.data;
+    const tailorHasRole = (tailorRolesRes.data ?? []).some((r) => r.role === "tailor");
+    if (!tailorProfile || !tailorHasRole) {
+      return { ok: false, error: "സാധുവായ ടെയ്‌ലർ അല്ല (Invalid tailor)" };
+    }
+    if (tailorProfile.panchayath_id !== booking.panchayath_id) {
+      return {
+        ok: false,
+        error: "ഒരേ പഞ്ചായത്തിലെ ടെയ്‌ലറെ മാത്രമേ നിയോഗിക്കാനാകൂ (Tailor must belong to the same panchayath)",
+      };
+    }
+
+    const nextStatus =
+      booking.status === "measurement_completed" ||
+      booking.status === "awaiting_customer_approval" ||
+      booking.status === "confirmed" ||
+      booking.status === "fabric_received" ||
+      booking.status === "measurement_verified"
+        ? "tailor_assigned"
+        : booking.status;
+
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({
+        assigned_tailor_id: data.tailorId,
+        tailor_assigned_by: context.userId,
+        tailor_assigned_at: new Date().toISOString(),
+        status: nextStatus,
+      } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "ടെയ്‌ലറെ നിയോഗിക്കാൻ കഴിഞ്ഞില്ല (Could not assign tailor)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: nextStatus,
+      changed_by_staff_id: context.userId,
+      note: data.note ?? `Assigned tailor: ${tailorProfile.full_name}`,
+    });
+
+    return { ok: true };
+  });
+
+/** List stitching jobs for the Tailor dashboard */
+export const listTailorBookings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({
+      context,
+    }): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
+      const roles = await getCallerRoles(context.supabase, context.userId);
+      const isAdmin = canManageStitching(roles);
+      const isTailor = roles.includes("tailor");
+      if (!isAdmin && !isTailor) {
+        return { ok: false, bookings: [], error: "അനുമതിയില്ല (Forbidden)" };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let query = supabaseAdmin
+        .from("stitching_bookings")
+        .select(BOOKING_SELECT)
+        .order("updated_at", { ascending: false })
+        .limit(100);
+
+      if (!isAdmin) {
+        query = query.eq("assigned_tailor_id", context.userId);
+      } else {
+        query = query.not("assigned_tailor_id", "is", null);
+      }
+
+      const { data: rows, error } = await query;
+      if (error || !rows) {
+        return { ok: false, bookings: [], error: "ജോലികൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Failed to load)" };
+      }
+
+      const enriched = await enrichBookings(rows as unknown as Array<Record<string, unknown>>);
+      return { ok: true, bookings: enriched };
+    },
+  );
+
+/** Assigned Tailor advances stitching job status */
+export const updateTailorJobStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => updateTailorJobStatusSchema.parse(input))
+  .handler(async ({ context, data }): Promise<{ ok: boolean; error?: string }> => {
+    const roles = await getCallerRoles(context.supabase, context.userId);
+    const isAdmin = canManageStitching(roles);
+    const isTailor = roles.includes("tailor");
+    if (!isAdmin && !isTailor) {
+      return { ok: false, error: "അനുമതിയില്ല (Forbidden)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("id, status, assigned_tailor_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+
+    if (!booking) return { ok: false, error: "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)" };
+    if (!isAdmin && booking.assigned_tailor_id !== context.userId) {
+      return { ok: false, error: "ഈ ജോലി നിങ്ങൾക്ക് നിയോഗിച്ചിട്ടില്ല (Not assigned to you)" };
+    }
+    if (!canTransitionStitchingStatus(booking.status, data.status)) {
+      return { ok: false, error: "ഈ സ്റ്റാറ്റസ് മാറ്റം അനുവദനീയമല്ല (Invalid status transition)" };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("stitching_bookings")
+      .update({ status: data.status } as never)
+      .eq("id", data.bookingId);
+
+    if (error) {
+      return { ok: false, error: "സ്റ്റാറ്റസ് അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല (Could not update status)" };
+    }
+
+    await supabaseAdmin.from("stitching_booking_status_history").insert({
+      booking_id: data.bookingId,
+      from_status: booking.status,
+      to_status: data.status,
+      changed_by_staff_id: context.userId,
+      note: data.note ?? `Tailor updated status to ${data.status}`,
+    });
+
+    return { ok: true };
+  });
 
