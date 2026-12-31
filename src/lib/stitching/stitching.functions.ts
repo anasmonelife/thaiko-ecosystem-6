@@ -98,6 +98,16 @@ function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
   panchayathId: row["panchayath_id"] ? String(row["panchayath_id"]) : null,
   modelId: row["model_id"] ? String(row["model_id"]) : null,
   modelVersion: row["model_version"] != null ? Number(row["model_version"]) : null,
+    customerId: row["customer_id"] ? String(row["customer_id"]) : null,
+    assignedMeasurementExpertId: row["assigned_measurement_expert_id"]
+      ? String(row["assigned_measurement_expert_id"])
+      : null,
+    measurementExpertAcceptedAt: row["measurement_expert_accepted_at"]
+      ? String(row["measurement_expert_accepted_at"])
+      : null,
+    assignedTailorId: row["assigned_tailor_id"] ? String(row["assigned_tailor_id"]) : null,
+    tailorAssignedBy: row["tailor_assigned_by"] ? String(row["tailor_assigned_by"]) : null,
+    tailorAssignedAt: row["tailor_assigned_at"] ? String(row["tailor_assigned_at"]) : null,
 
     
   };
