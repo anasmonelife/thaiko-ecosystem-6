@@ -32,6 +32,9 @@ import {
   ROLE_LABELS,
   type AppRole,
   canManageStitching,
+    canViewExpertDashboard,
+  canViewTailorDashboard,
+
 } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
