@@ -124,17 +124,19 @@ function mapRpcError(message: string): string {
   }
   if (message.includes("COLLECTION_PRICING_NOT_CONFIGURED")) {
     return "ഈ കളക്ഷൻ രീതിയുടെ നിരക്ക് നിശ്ചയിച്ചിട്ടില്ല (Collection charge not configured)";
+    
   }
-  return "ബുക്കിംഗ് നൽകാൻ കഴിഞ്ഞില്ല (Could not create booking)";
-}
-
-  if (message.includes("PANCHAYATH_REQUIRED")) {
+   if (message.includes("PANCHAYATH_REQUIRED")) {
     return "ദയവായി നിങ്ങളുടെ പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Please select your panchayath)";
   }
   if (message.includes("COLLECTION_POINT_PANCHAYATH_MISMATCH")) {
     return "നിങ്ങളുടെ പഞ്ചായത്തിലെ കളക്ഷൻ പോയിന്റ് മാത്രം തിരഞ്ഞെടുക്കുക (Collection point must be in your panchayath)";
   }
 
+  return "ബുക്കിംഗ് നൽകാൻ കഴിഞ്ഞില്ല (Could not create booking)";
+}
+
+ 
 
 /** Public list of active Thaiko collection points */
 export const listPublicCollectionPoints = createServerFn({ method: "GET" }).handler(
