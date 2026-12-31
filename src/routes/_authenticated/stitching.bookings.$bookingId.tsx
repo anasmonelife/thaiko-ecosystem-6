@@ -400,6 +400,74 @@ function StaffStitchingBookingDetailPage() {
             ) : null}
           </CardContent>
         </Card>
+      {/* Panchayath-level Staff Allocation */}
+      <Card className="rounded-2xl">
+        <CardHeader>
+          <CardTitle className="text-base">
+            പഞ്ചായത്ത്-ലെവൽ സ്റ്റാഫ് നിയോഗം (Panchayath Staff Allocation)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label>മെഷർമെന്റ് എക്സ്പെർട്ട് (Measurement Expert)</Label>
+            <div className="flex gap-2">
+              <Select value={selectedExpertId} onValueChange={setSelectedExpertId}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="എക്സ്പെർട്ടിനെ തിരഞ്ഞെടുക്കുക" />
+                </SelectTrigger>
+                <SelectContent>
+                  {experts.map((ex) => (
+                    <SelectItem key={ex.id} value={ex.id}>
+                      {ex.fullName} {ex.phone ? `(${ex.phone})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                disabled={savingExpert || !booking.panchayathId}
+                onClick={() => void handleAssignExpert()}
+              >
+                {savingExpert ? <Loader2 className="size-4 animate-spin" /> : "നിയോഗിക്കുക"}
+              </Button>
+            </div>
+            {experts.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                ഈ പഞ്ചായത്തിൽ എക്സ്പെർട്ട് ഇല്ല. Staff പേജിൽ പഞ്ചായത്ത് assign ചെയ്യുക.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2">
+            <Label>ടെയ്‌ലർ (Tailor)</Label>
+            <div className="flex gap-2">
+              <Select value={selectedTailorId} onValueChange={setSelectedTailorId}>
+                <SelectTrigger className="flex-1">
+                  <SelectValue placeholder="ടെയ്‌ലറെ തിരഞ്ഞെടുക്കുക" />
+                </SelectTrigger>
+                <SelectContent>
+                  {tailors.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.fullName} {t.phone ? `(${t.phone})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                disabled={savingTailor || !booking.panchayathId}
+                onClick={() => void handleAssignTailor()}
+              >
+                {savingTailor ? <Loader2 className="size-4 animate-spin" /> : "നിയോഗിക്കുക"}
+              </Button>
+            </div>
+            {tailors.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                ഈ പഞ്ചായത്തിൽ ടെയ്‌ലർ ഇല്ല. Staff പേജിൽ പഞ്ചായത്ത് assign ചെയ്യുക.
+              </p>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
 
         <Card className="rounded-2xl">
           <CardHeader>
