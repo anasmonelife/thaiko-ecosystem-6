@@ -66,8 +66,7 @@ function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
     id: String(row["id"]),
     bookingNumber: String(row["booking_number"]),
     bookingType: String(row["booking_type"]),
-    modelId: String(row["model_id"]),
-    modelVersion: Number(row["model_version"]),
+    
     measurementId: row["measurement_id"] ? String(row["measurement_id"]) : null,
     quantity: Number(row["quantity"] ?? 1),
     fabricDetails: row["fabric_details"] ? String(row["fabric_details"]) : null,
