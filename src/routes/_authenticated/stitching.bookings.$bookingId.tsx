@@ -12,7 +12,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { canManageStitching } from "@/lib/roles";
 import {
+  assignMeasurementExpert,
+  assignTailor,
   getStaffStitchingBookingDetail,
+  listPanchayathStaff,
   listStaffCollectionPoints,
   recordFabricReceipt,
   updateStitchingBookingStatus,
@@ -26,9 +29,17 @@ import {
   type AdminCollectionPointView,
   type CollectionMethod,
   type FabricCondition,
+  type PanchayathStaffOption,
   type StitchingBookingDetailView,
   type StitchingStatus,
 } from "@/lib/stitching/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/stitching/bookings/$bookingId")({
   head: () => ({
