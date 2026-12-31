@@ -256,10 +256,16 @@ function StaffStitchingBookingsPage() {
                       {statusLabel(booking.status)}
                     </Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    മോഡൽ (Model): <span className="text-foreground">{booking.modelId}</span> · v
-                    {booking.modelVersion} · എണ്ണം (Qty): {booking.quantity}
+                                  <p className="text-sm text-muted-foreground">
+                    മോഡൽ (Model):{" "}
+                    <span className="text-foreground">
+                      {booking.modelId
+                        ? `${booking.modelId}${booking.modelVersion != null ? ` · v${booking.modelVersion}` : ""}`
+                        : "എക്സ്പെർട്ട് സ്ഥിരീകരിക്കും (Pending expert confirmation)"}
+                    </span>{" "}
+                    · എണ്ണം (Qty): {booking.quantity}
                   </p>
+
                   <p className="text-xs text-muted-foreground">
                     {collectionLabel(booking.collectionMethod)} · {formatDate(booking.createdAt)}
                   </p>
