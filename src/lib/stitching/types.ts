@@ -187,8 +187,9 @@ export interface StitchingBookingView {
   id: string;
   bookingNumber: string;
   bookingType: string;
-  modelId: string;
-  modelVersion: number;
+  panchayathId: string | null;
+  modelId: string | null;
+  modelVersion: number | null;
   measurementId: string | null;
   quantity: number;
   fabricDetails: string | null;
