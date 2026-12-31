@@ -138,10 +138,13 @@ function CustomerStitchingBookingDetailPage() {
               </Badge>
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p>
+                          <p>
                 <span className="font-medium text-foreground">മോഡൽ (Model):</span>{" "}
-                {booking.modelId} (v{booking.modelVersion})
+                {booking.modelId
+                  ? `${booking.modelId}${booking.modelVersion != null ? ` (v${booking.modelVersion})` : ""}`
+                  : "എക്സ്പെർട്ട് സ്ഥിരീകരിക്കും (Pending expert confirmation)"}
               </p>
+
               <p>
                 <span className="font-medium text-foreground">എണ്ണം (Quantity):</span>{" "}
                 {booking.quantity}
