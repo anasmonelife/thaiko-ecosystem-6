@@ -336,6 +336,13 @@ export const ALLOWED_STITCHING_TRANSITIONS: Record<StitchingStatus, readonly Sti
   in_progress: ["stitching", "quality_check", "ready_for_delivery", "cancelled"],
   quality_check: ["stitching", "in_progress", "ready_for_delivery", "cancelled"],
   ready_for_delivery: ["delivered", "completed", "cancelled"],
+  expert_assigned: ["measurement_in_progress", "cancelled"],
+  measurement_in_progress: ["measurement_completed", "cancelled"],
+  measurement_completed: ["awaiting_customer_approval", "tailor_assigned", "cancelled"],
+  awaiting_customer_approval: ["tailor_assigned", "confirmed", "cancelled"],
+  tailor_assigned: ["cutting", "stitching", "in_progress", "cancelled"],
+
+  
   delivered: ["completed"],
   completed: [],
   cancelled: [],
