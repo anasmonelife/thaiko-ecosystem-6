@@ -61,7 +61,7 @@ const NAV: {
     | "/products"
     | "/orders"
     | "/stitching/bookings"
-    | "/locations";
+    | "/locations"
       | "/expert/stitching"
     | "/tailor/stitching"
 
