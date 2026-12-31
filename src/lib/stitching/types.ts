@@ -363,3 +363,67 @@ export function canTransitionStitchingStatus(from: string, to: StitchingStatus):
   if (!(from in ALLOWED_STITCHING_TRANSITIONS)) return false;
   return ALLOWED_STITCHING_TRANSITIONS[from as StitchingStatus].includes(to);
 }
+export interface PanchayathStaffOption {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  panchayathId: string | null;
+  role: "measurement_expert" | "tailor";
+}
+
+export interface ExpertBookingOptions {
+  models: Array<{
+    id: string;
+    code: string;
+    name: string;
+    publishedVersion: number;
+  }>;
+  measurements: Array<{
+    id: string;
+    modelId: string;
+    modelVersion: number;
+    unit: string;
+    status: string;
+    measuredAt: string;
+  }>;
+}
+
+export const TAILOR_NEXT_STATUSES = [
+  "cutting",
+  "stitching",
+  "quality_check",
+  "ready_for_delivery",
+] as const;
+
+export type TailorNextStatus = (typeof TAILOR_NEXT_STATUSES)[number];
+
+export const assignMeasurementExpertSchema = z.object({
+  bookingId: z.string().uuid(),
+  expertId: z.string().uuid(),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const acceptExpertBookingSchema = z.object({
+  bookingId: z.string().uuid(),
+});
+
+export const completeExpertMeasurementSchema = z.object({
+  bookingId: z.string().uuid(),
+  modelId: z.string().trim().min(1, "മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)"),
+  modelVersion: z.number().int().min(1),
+  measurementId: z.string().uuid("സാധുവായ അളവ് തിരഞ്ഞെടുക്കുക (Select a measurement)"),
+  stitchingPrice: z.number().finite().min(0, "തുക 0-നേക്കാൾ കുറയരുത് (Price cannot be negative)"),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const assignTailorSchema = z.object({
+  bookingId: z.string().uuid(),
+  tailorId: z.string().uuid(),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const updateTailorJobStatusSchema = z.object({
+  bookingId: z.string().uuid(),
+  status: z.enum(TAILOR_NEXT_STATUSES),
+  note: z.string().trim().max(300).optional(),
+});
