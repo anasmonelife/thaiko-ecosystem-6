@@ -25,6 +25,7 @@ import {
   type StitchingModelOption,
   type StitchingPricingView,
   type StitchingStatusHistoryView,
+  createSimpleStitchingRequestSchema,
 } from "@/lib/stitching/types";
 
 
