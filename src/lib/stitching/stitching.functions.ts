@@ -225,6 +225,63 @@ export const createStitchingBooking = createServerFn({ method: "POST" })
     };
   });
 
+/** Customer submits simplified stitching request (Collection Method only, Panchayath enforced) */
+export const createSimpleStitchingRequest = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => createSimpleStitchingRequestSchema.parse(input))
+  .handler(async ({ data }): Promise<{ ok: boolean; bookingId?: string; bookingNumber?: string; error?: string }> => {
+    const customerId = await resolveCustomerId();
+    if (!customerId) {
+      return { ok: false, error: "ദയവായി വീണ്ടും സൈൻ ഇൻ ചെയ്യുക (Please sign in again)" };
+    }
+
+    let pickupSnapshot: Record<string, unknown> | null = null;
+    if (data.collectionMethod !== "collection_point" && data.pickupAddress) {
+      const normalized = normalizeMobile(data.pickupAddress.phone);
+      if (!normalized) {
+        return { ok: false, error: "സാധുവായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (Invalid mobile number)" };
+      }
+      pickupSnapshot = {
+        name: data.pickupAddress.name,
+        phone: normalized,
+        panchayath_id: data.panchayathId,
+        ward_number: data.pickupAddress.wardNumber ?? null,
+        address: data.pickupAddress.address,
+      };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: bookingId, error } = await supabaseAdmin.rpc(
+      "create_simple_stitching_request" as never,
+      {
+        _customer_id: customerId,
+        _panchayath_id: data.panchayathId,
+        _collection_method: data.collectionMethod,
+        _collection_point_id:
+          data.collectionMethod === "collection_point" ? (data.collectionPointId ?? null) : null,
+        _pickup_address: pickupSnapshot,
+        _idempotency_key: data.idempotencyKey,
+      } as never,
+    );
+
+    if (error || !bookingId) {
+      return { ok: false, error: mapRpcError(error?.message ?? "") };
+    }
+
+    const { data: bookingRow } = await supabaseAdmin
+      .from("stitching_bookings")
+      .select("booking_number")
+      .eq("id", String(bookingId))
+      .single();
+
+    return {
+      ok: true,
+      bookingId: String(bookingId),
+      bookingNumber: bookingRow?.booking_number ?? "",
+    };
+  });
+
+
+
 /** Customer lists only their own independent stitching bookings */
 export const listCustomerStitchingBookings = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ ok: boolean; bookings: StitchingBookingView[]; error?: string }> => {
