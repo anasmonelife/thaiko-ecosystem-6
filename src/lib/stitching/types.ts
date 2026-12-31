@@ -204,6 +204,17 @@ export interface StitchingBookingView {
   additionalCharges: number;
   totalAmount: number;
   pricingSnapshot: StitchingJsonObject | null;
+  customerId?: string | null;
+  panchayathName?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  assignedMeasurementExpertId?: string | null;
+  assignedMeasurementExpertName?: string | null;
+  measurementExpertAcceptedAt?: string | null;
+  assignedTailorId?: string | null;
+  assignedTailorName?: string | null;
+  tailorAssignedBy?: string | null;
+  tailorAssignedAt?: string | null;
 
   createdAt: string;
   updatedAt: string;
