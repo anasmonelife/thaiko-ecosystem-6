@@ -138,6 +138,19 @@ function StaffStitchingBookingDetailPage() {
         setError(detailRes.error ?? "ബുക്കിംഗ് കണ്ടെത്താനായില്ല (Booking not found)");
         return;
       }
+      setSelectedExpertId(detailRes.booking.assignedMeasurementExpertId ?? "");
+      setSelectedTailorId(detailRes.booking.assignedTailorId ?? "");
+      if (detailRes.booking.panchayathId) {
+        const staffRes = await staffFn({
+          data: { panchayathId: detailRes.booking.panchayathId },
+        });
+        if (staffRes.ok) {
+          setExperts(staffRes.experts);
+          setTailors(staffRes.tailors);
+        }
+      }
+
+      
       setBooking(detailRes.booking);
       setNextStatus(detailRes.booking.status as StitchingStatus);
       if (
