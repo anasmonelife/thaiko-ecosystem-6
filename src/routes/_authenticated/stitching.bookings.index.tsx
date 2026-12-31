@@ -104,7 +104,9 @@ function StaffStitchingBookingsPage() {
       if (!q) return true;
       return (
         b.bookingNumber.toLowerCase().includes(q) ||
-        b.modelId.toLowerCase().includes(q) ||
+        (b.modelId ?? "").toLowerCase().includes(q) ||
+
+       
         (b.fabricDetails ?? "").toLowerCase().includes(q)
       );
     });
