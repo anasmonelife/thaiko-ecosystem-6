@@ -68,3 +68,12 @@ export function canManageOrders(roles: readonly AppRole[]): boolean {
 export function canManageStitching(roles: readonly AppRole[]): boolean {
   return isAdminRole(roles);
 }
+/** Measurement Expert (and Admins) can access the Measurement Expert stitching dashboard. */
+export function canViewExpertDashboard(roles: readonly AppRole[]): boolean {
+  return isAdminRole(roles) || roles.includes("measurement_expert");
+}
+
+/** Tailor (and Admins) can access the Tailor stitching dashboard. */
+export function canViewTailorDashboard(roles: readonly AppRole[]): boolean {
+  return isAdminRole(roles) || roles.includes("tailor");
+}
