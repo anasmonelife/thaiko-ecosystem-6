@@ -4,17 +4,32 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 import { MIN_PASSWORD_LENGTH, mobileToLoginEmail, normalizeMobile } from "./phone";
-import { canCreateRole } from "./roles";
+import { canCreateRole, isAdminRole } from "./roles";
 
-const createStaffSchema = z.object({
-  fullName: z.string().trim().min(1).max(100),
-  mobile: z.string().max(20),
-  password: z.string().min(MIN_PASSWORD_LENGTH).max(72),
-  role: z.enum(["admin", "fashion_designer", "measurement_expert", "tailor"]),
-});
+const createStaffSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(100),
+    mobile: z.string().max(20),
+    password: z.string().min(MIN_PASSWORD_LENGTH).max(72),
+    role: z.enum(["admin", "fashion_designer", "measurement_expert", "tailor"]),
+    panchayathId: z.string().uuid().nullable().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (
+      (val.role === "measurement_expert" || val.role === "tailor") &&
+      !val.panchayathId
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["panchayathId"],
+        message: "പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Panchayath is required for this role)",
+      });
+    }
+  });
 
 export type CreateStaffResult =
-  { ok: true } | { ok: false; reason: "forbidden" | "invalid_mobile" | "mobile_taken" | "failed" };
+  | { ok: true }
+  | { ok: false; reason: "forbidden" | "invalid_mobile" | "mobile_taken" | "panchayath_required" | "failed" };
 
 export const createStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -23,7 +38,13 @@ export const createStaff = createServerFn({ method: "POST" })
     const mobile = normalizeMobile(data.mobile);
     if (!mobile) return { ok: false, reason: "invalid_mobile" };
 
-    // Decide what the caller may create from their own roles, read as the caller.
+    if (
+      (data.role === "measurement_expert" || data.role === "tailor") &&
+      !data.panchayathId
+    ) {
+      return { ok: false, reason: "panchayath_required" };
+    }
+
     const { data: roleRows, error: roleError } = await context.supabase
       .from("user_roles")
       .select("role")
@@ -57,18 +78,48 @@ export const createStaff = createServerFn({ method: "POST" })
       id: newUserId,
       full_name: data.fullName,
       phone: mobile,
+      panchayath_id: data.panchayathId ?? null,
       created_by: context.userId,
-    });
+    } as never);
     const { error: assignError } = profileError
       ? { error: profileError }
       : await supabaseAdmin.from("user_roles").insert({ user_id: newUserId, role: data.role });
 
     if (assignError) {
-      // Never leave an account behind without a profile and role.
       console.error("[createStaff] could not save profile or role", assignError.message);
       await supabaseAdmin.auth.admin.deleteUser(newUserId);
       return { ok: false, reason: "failed" };
     }
 
+    return { ok: true };
+  });
+
+const updateStaffPanchayathSchema = z.object({
+  staffId: z.string().uuid(),
+  panchayathId: z.string().uuid().nullable(),
+});
+
+export const updateStaffPanchayath = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => updateStaffPanchayathSchema.parse(input))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
+    const { data: roleRows, error: roleError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (roleError) return { ok: false, error: "റോൾ പരിശോധിക്കാൻ കഴിഞ്ഞില്ല" };
+
+    const callerRoles = roleRows.map((row) => row.role);
+    if (!isAdminRole(callerRoles)) {
+      return { ok: false, error: "അനുമതിയില്ല (Admin access required)" };
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ panchayath_id: data.panchayathId } as never)
+      .eq("id", data.staffId);
+
+    if (error) return { ok: false, error: "പഞ്ചായത്ത് അപ്ഡേറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല" };
     return { ok: true };
   });
