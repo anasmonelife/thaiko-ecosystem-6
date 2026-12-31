@@ -201,6 +201,49 @@ function StaffStitchingBookingDetailPage() {
     }
   }
 
+    async function handleAssignExpert() {
+    if (!booking || !selectedExpertId) {
+      toast.error("എക്സ്പെർട്ടിനെ തിരഞ്ഞെടുക്കുക (Select an expert)");
+      return;
+    }
+    setSavingExpert(true);
+    try {
+      const res = await assignExpertFn({
+        data: { bookingId: booking.id, expertId: selectedExpertId },
+      });
+      if (!res.ok) {
+        toast.error(res.error ?? "നിയോഗിക്കാൻ കഴിഞ്ഞില്ല");
+        return;
+      }
+      toast.success("എക്സ്പെർട്ടിനെ നിയോഗിച്ചു (Expert assigned)");
+      await loadDetail();
+    } finally {
+      setSavingExpert(false);
+    }
+  }
+
+  async function handleAssignTailor() {
+    if (!booking || !selectedTailorId) {
+      toast.error("ടെയ്‌ലറെ തിരഞ്ഞെടുക്കുക (Select a tailor)");
+      return;
+    }
+    setSavingTailor(true);
+    try {
+      const res = await assignTailorFn({
+        data: { bookingId: booking.id, tailorId: selectedTailorId },
+      });
+      if (!res.ok) {
+        toast.error(res.error ?? "നിയോഗിക്കാൻ കഴിഞ്ഞില്ല");
+        return;
+      }
+      toast.success("ടെയ്‌ലറെ നിയോഗിച്ചു (Tailor assigned)");
+      await loadDetail();
+    } finally {
+      setSavingTailor(false);
+    }
+  }
+
+
   async function handleReceiptSubmit(e: FormEvent) {
     e.preventDefault();
     if (!booking || booking.fabricReceipt) return;
