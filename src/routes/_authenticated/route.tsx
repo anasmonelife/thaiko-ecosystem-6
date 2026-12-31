@@ -62,7 +62,9 @@ const NAV: {
     | "/orders"
     | "/stitching/bookings"
     | "/locations";
-  
+      | "/expert/stitching"
+    | "/tailor/stitching"
+
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
