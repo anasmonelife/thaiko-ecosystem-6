@@ -311,6 +311,13 @@ export const STITCHING_STATUS_LABELS: Record<StitchingStatus, { ml: string; en: 
   delivered: { ml: "കൈമാറി", en: "Delivered" },
   completed: { ml: "പൂർത്തിയായി", en: "Completed" },
   cancelled: { ml: "റദ്ദാക്കി", en: "Cancelled" },
+  expert_assigned: { ml: "എക്സ്പെർട്ടിനെ നിയോഗിച്ചു", en: "Expert Assigned" },
+  measurement_in_progress: { ml: "അളവെടുപ്പ് പുരോഗമിക്കുന്നു", en: "Measurement In Progress" },
+  measurement_completed: { ml: "അളവെടുപ്പ് പൂർത്തിയായി", en: "Measurement Completed" },
+  awaiting_customer_approval: { ml: "കസ്റ്റമർ അംഗീകാരത്തിന്", en: "Awaiting Customer Approval" },
+  tailor_assigned: { ml: "ടെയ്‌ലറെ നിയോഗിച്ചു", en: "Tailor Assigned" },
+
+  
 };
 
 export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, { ml: string; en: string }> = {
