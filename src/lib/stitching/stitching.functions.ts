@@ -26,6 +26,15 @@ import {
   type StitchingPricingView,
   type StitchingStatusHistoryView,
   createSimpleStitchingRequestSchema,
+  acceptExpertBookingSchema,
+  assignMeasurementExpertSchema,
+  assignTailorSchema,
+  completeExpertMeasurementSchema,
+  updateTailorJobStatusSchema,
+  type ExpertBookingOptions,
+  type PanchayathStaffOption,
+
+  
 } from "@/lib/stitching/types";
 
 
