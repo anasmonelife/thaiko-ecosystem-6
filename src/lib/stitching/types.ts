@@ -2,7 +2,12 @@ import { z } from "zod";
 
 export const STITCHING_STATUSES = [
   "pending",
+  "expert_assigned",
+  "measurement_in_progress",
+  "measurement_completed",
+  "awaiting_customer_approval",
   "confirmed",
+  "tailor_assigned",
   "awaiting_fabric",
   "fabric_received",
   "measurement_verified",
@@ -15,6 +20,7 @@ export const STITCHING_STATUSES = [
   "completed",
   "cancelled",
 ] as const;
+
 
 export type StitchingStatus = (typeof STITCHING_STATUSES)[number];
 
