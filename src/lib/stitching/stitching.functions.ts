@@ -85,6 +85,12 @@ function mapBookingRow(row: Record<string, unknown>): StitchingBookingView {
 
     createdAt: String(row["created_at"]),
     updatedAt: String(row["updated_at"]),
+
+  panchayathId: row["panchayath_id"] ? String(row["panchayath_id"]) : null,
+  modelId: row["model_id"] ? String(row["model_id"]) : null,
+  modelVersion: row["model_version"] != null ? Number(row["model_version"]) : null,
+
+    
   };
 }
 
@@ -121,6 +127,14 @@ function mapRpcError(message: string): string {
   }
   return "ബുക്കിംഗ് നൽകാൻ കഴിഞ്ഞില്ല (Could not create booking)";
 }
+
+  if (message.includes("PANCHAYATH_REQUIRED")) {
+    return "ദയവായി നിങ്ങളുടെ പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Please select your panchayath)";
+  }
+  if (message.includes("COLLECTION_POINT_PANCHAYATH_MISMATCH")) {
+    return "നിങ്ങളുടെ പഞ്ചായത്തിലെ കളക്ഷൻ പോയിന്റ് മാത്രം തിരഞ്ഞെടുക്കുക (Collection point must be in your panchayath)";
+  }
+
 
 /** Public list of active Thaiko collection points */
 export const listPublicCollectionPoints = createServerFn({ method: "GET" }).handler(
