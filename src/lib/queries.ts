@@ -4,7 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 
 import type { AppRole } from "./roles";
 
-export type Me = { id: string; email: string; fullName: string; roles: AppRole[] };
+export type Me = {
+  id: string;
+  email: string;
+  fullName: string;
+  panchayathId: string | null;
+  roles: AppRole[];
+};
 
 export const meQuery = (userId: string, email: string) =>
   queryOptions({
@@ -13,14 +19,16 @@ export const meQuery = (userId: string, email: string) =>
     queryFn: async (): Promise<Me> => {
       const [roles, profile] = await Promise.all([
         supabase.from("user_roles").select("role").eq("user_id", userId),
-        supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
+        supabase.from("profiles").select("full_name, panchayath_id").eq("id", userId).maybeSingle(),
       ]);
       if (roles.error) throw roles.error;
       if (profile.error) throw profile.error;
+      const profileRow = profile.data as { full_name?: string; panchayath_id?: string | null } | null;
       return {
         id: userId,
         email,
-        fullName: profile.data?.full_name ?? "",
+        fullName: profileRow?.full_name ?? "",
+        panchayathId: profileRow?.panchayath_id ?? null,
         roles: roles.data.map((row) => row.role),
       };
     },
@@ -31,6 +39,7 @@ export type StaffMember = {
   fullName: string;
   email: string;
   phone: string | null;
+  panchayathId: string | null;
   createdAt: string;
   roles: AppRole[];
 };
@@ -41,17 +50,26 @@ export const staffQuery = queryOptions({
     const [profiles, roles] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, email, phone, created_at")
+        .select("id, full_name, email, phone, panchayath_id, created_at")
         .order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
     ]);
     if (profiles.error) throw profiles.error;
     if (roles.error) throw roles.error;
-    return profiles.data.map((profile) => ({
+    const profileRows = profiles.data as Array<{
+      id: string;
+      full_name: string;
+      email: string;
+      phone: string | null;
+      panchayath_id?: string | null;
+      created_at: string;
+    }>;
+    return profileRows.map((profile) => ({
       id: profile.id,
       fullName: profile.full_name,
       email: profile.email,
       phone: profile.phone,
+      panchayathId: profile.panchayath_id ?? null,
       createdAt: profile.created_at,
       roles: roles.data.filter((row) => row.user_id === profile.id).map((row) => row.role),
     }));
