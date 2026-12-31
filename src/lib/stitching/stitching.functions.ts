@@ -5,7 +5,7 @@ import { normalizeMobile } from "@/lib/phone";
 import { canManageStitching, type AppRole } from "@/lib/roles";
 import {
   COLLECTION_METHODS,
-  canTransitionStitchingStatus, 
+  canTransitionStitchingStatus,  
   createStitchingBookingSchema,
   recordFabricReceiptSchema, 
   updateStitchingStatusSchema,
