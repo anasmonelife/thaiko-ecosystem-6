@@ -1,20 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-
 import {
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   MapPin,
   Ruler,
+  Scissors,
   Shirt,
   ShoppingBag,
   Tags,
   UserRound,
   Users,
-  ClipboardList,
-  Scissors,
 } from "lucide-react";
-
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -24,17 +22,16 @@ import { resetGarmentModels } from "@/lib/garment-store";
 import { meQuery } from "@/lib/queries";
 import {
   canManageCustomers,
-  canManageProducts,
   canManageOrders,
+  canManageProducts,
+  canManageStitching,
   canRecordMeasurements,
+  canViewExpertDashboard,
+  canViewTailorDashboard,
   isAdminRole,
   primaryRole,
   ROLE_LABELS,
   type AppRole,
-  canManageStitching,
-    canViewExpertDashboard,
-  canViewTailorDashboard,
-
 } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -62,9 +59,8 @@ const NAV: {
     | "/orders"
     | "/stitching/bookings"
     | "/locations"
-      | "/expert/stitching"
-    | "/tailor/stitching"
-
+    | "/expert/stitching"
+    | "/tailor/stitching";
   icon: typeof LayoutDashboard;
   ml: string;
   en: string;
@@ -80,8 +76,6 @@ const NAV: {
     en: "Stitching Management",
     visibleTo: canManageStitching,
   },
-
-  
   {
     to: "/measurements",
     icon: Ruler,
@@ -92,7 +86,7 @@ const NAV: {
   { to: "/categories", icon: Tags, ml: "വിഭാഗങ്ങൾ", en: "Categories", visibleTo: canManageGarmentModels },
   { to: "/staff", icon: Users, ml: "ജീവനക്കാർ", en: "Staff", visibleTo: isAdminRole },
   { to: "/locations", icon: MapPin, ml: "സ്ഥലങ്ങൾ", en: "Locations", visibleTo: isAdminRole },
-    {
+  {
     to: "/products",
     icon: ShoppingBag,
     ml: "ഉൽപ്പന്നങ്ങൾ",
@@ -100,13 +94,12 @@ const NAV: {
     visibleTo: canManageProducts,
   },
   {
-  to: "/orders",
-  icon: ClipboardList,
-  ml: "ഓർഡറുകൾ",
-  en: "Orders",
-  visibleTo: canManageOrders,
-},
-
+    to: "/orders",
+    icon: ClipboardList,
+    ml: "ഓർഡറുകൾ",
+    en: "Orders",
+    visibleTo: canManageOrders,
+  },
   {
     to: "/expert/stitching",
     icon: Ruler,
@@ -121,8 +114,6 @@ const NAV: {
     en: "Tailor Jobs",
     visibleTo: canViewTailorDashboard,
   },
-
-  
 ];
 
 function AuthenticatedLayout() {
@@ -132,7 +123,6 @@ function AuthenticatedLayout() {
   const role = primaryRole(me.roles);
   const items = NAV.filter((item) => item.visibleTo(me.roles));
 
-  // Update handleSignOut
   async function handleSignOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -140,7 +130,6 @@ function AuthenticatedLayout() {
     await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   }
-
 
   return (
     <div className="min-h-screen bg-background md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
@@ -194,20 +183,20 @@ function AuthenticatedLayout() {
         </main>
       </div>
 
-      {/* Phone bottom menu */}
+      {/* Phone/tablet scrollable bottom menu */}
       {items.length > 1 ? (
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t bg-card md:hidden"
+          className="fixed inset-x-0 bottom-0 z-20 flex overflow-x-auto border-t bg-card px-1 md:hidden"
         >
           {items.map(({ to, icon: Icon, ml }) => (
             <Link
               key={to}
               to={to}
-              className="flex flex-col items-center gap-1 px-2 py-2.5 text-xs font-medium text-muted-foreground"
+              className="flex min-w-[4.75rem] shrink-0 flex-col items-center gap-1 px-2 py-2.5 text-center text-[11px] font-medium whitespace-nowrap text-muted-foreground"
               activeProps={{ className: "text-primary" }}
             >
-              <Icon className="size-6" />
+              <Icon className="size-5 shrink-0" />
               {ml}
             </Link>
           ))}
