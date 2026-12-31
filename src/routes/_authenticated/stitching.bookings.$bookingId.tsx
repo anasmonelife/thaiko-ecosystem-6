@@ -96,6 +96,16 @@ function StaffStitchingBookingDetailPage() {
   const statusFn = useServerFn(updateStitchingBookingStatus);
   const receiptFn = useServerFn(recordFabricReceipt);
   const pointsFn = useServerFn(listStaffCollectionPoints);
+  const staffFn = useServerFn(listPanchayathStaff);
+  const assignExpertFn = useServerFn(assignMeasurementExpert);
+  const assignTailorFn = useServerFn(assignTailor);
+
+  const [experts, setExperts] = useState<PanchayathStaffOption[]>([]);
+  const [tailors, setTailors] = useState<PanchayathStaffOption[]>([]);
+  const [selectedExpertId, setSelectedExpertId] = useState("");
+  const [selectedTailorId, setSelectedTailorId] = useState("");
+  const [savingExpert, setSavingExpert] = useState(false);
+  const [savingTailor, setSavingTailor] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
