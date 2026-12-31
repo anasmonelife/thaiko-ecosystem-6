@@ -156,7 +156,10 @@ function CustomerStitchingBookingsPage() {
               <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-0">
                 <div className="space-y-0.5 text-sm">
                   <p className="text-muted-foreground">
-                    എണ്ണം (Qty): {booking.quantity} · v{booking.modelVersion}
+                    എണ്ണം (Qty): {booking.quantity}
+                    {booking.modelVersion != null
+                      ? ` · v${booking.modelVersion}`
+                      : " · എക്സ്പെർട്ട് സ്ഥിരീകരിക്കും (Pending expert confirmation)"}
                   </p>
                   <p className="text-muted-foreground">
                     കളക്ഷൻ (Collection): {methodLabel(booking.collectionMethod)}
