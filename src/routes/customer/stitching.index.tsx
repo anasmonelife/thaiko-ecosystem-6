@@ -28,7 +28,7 @@ import {
 import { pageMeta } from "@/lib/head";
 import { formatINR } from "@/lib/products/types";
 import {
-  createStitchingBooking,
+  createSimpleStitchingRequest,
   listCustomerStitchingOptions,
   listPublicCollectionPoints,
 } from "@/lib/stitching/stitching.functions";
@@ -37,15 +37,13 @@ import {
   type CollectionMethod,
   type CollectionPointView,
   type StitchingCollectionChargeOption,
-  type StitchingMeasurementOption,
-  type StitchingModelOption,
 } from "@/lib/stitching/types";
 
 export const Route = createFileRoute("/customer/stitching/")({
   head: () => ({
     meta: pageMeta(
-      "THAIKO – തയ്യൽ ബുക്കിംഗ് (Stitching Booking)",
-      "Book Thaiko stitching service using your own fabric and locked measurements.",
+      "THAIKO – തയ്യൽ ബുക്കിംഗ് (Stitching Request)",
+      "Request Thaiko doorstep stitching service by choosing your fabric collection method.",
     ),
   }),
   component: CustomerStitchingBookingPage,
@@ -55,7 +53,7 @@ function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return `sb-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  return `sr-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function CustomerStitchingBookingPage() {
@@ -64,29 +62,20 @@ function CustomerStitchingBookingPage() {
   const optionsFn = useServerFn(listCustomerStitchingOptions);
   const pointsFn = useServerFn(listPublicCollectionPoints);
   const panchayathsFn = useServerFn(listPublicPanchayaths);
-  const createBookingFn = useServerFn(createStitchingBooking);
+  const createRequestFn = useServerFn(createSimpleStitchingRequest);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [customer, setCustomer] = useState<CustomerAuthResult["customer"]>();
-  const [models, setModels] = useState<StitchingModelOption[]>([]);
-  const [measurements, setMeasurements] = useState<StitchingMeasurementOption[]>([]);
   const [collectionCharges, setCollectionCharges] = useState<StitchingCollectionChargeOption[]>([]);
   const [collectionPoints, setCollectionPoints] = useState<CollectionPointView[]>([]);
   const [panchayaths, setPanchayaths] = useState<PublicPanchayathOption[]>([]);
 
-  const [modelId, setModelId] = useState("");
-  const [measurementId, setMeasurementId] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [fabricDetails, setFabricDetails] = useState("");
-  const [requirements, setRequirements] = useState("");
-  const [customerNotes, setCustomerNotes] = useState("");
+  const [panchayathId, setPanchayathId] = useState("");
   const [collectionMethod, setCollectionMethod] = useState<CollectionMethod>("collection_point");
   const [collectionPointId, setCollectionPointId] = useState("");
-
   const [pickupName, setPickupName] = useState("");
   const [pickupPhone, setPickupPhone] = useState("");
-  const [pickupPanchayathId, setPickupPanchayathId] = useState("");
   const [pickupWardNumber, setPickupWardNumber] = useState("");
   const [pickupAddress, setPickupAddress] = useState("");
 
@@ -105,7 +94,7 @@ function CustomerStitchingBookingPage() {
       setCustomer(session.customer);
       setPickupName(session.customer.fullName);
       setPickupPhone(session.customer.phone);
-      setPickupPanchayathId(session.customer.panchayathId ?? "");
+      setPanchayathId(session.customer.panchayathId ?? "");
       setPickupWardNumber(
         session.customer.wardNumber != null ? String(session.customer.wardNumber) : "",
       );
@@ -117,23 +106,11 @@ function CustomerStitchingBookingPage() {
       ]);
 
       if (!active) return;
-      if (!optionsRes.ok) {
-        toast.error(
-          optionsRes.error ??
-            "ബുക്കിംഗ് വിവരങ്ങൾ ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല (Could not load booking options)",
-        );
-      } else {
-        setModels(optionsRes.models);
-        setMeasurements(optionsRes.measurements);
+      if (optionsRes.ok) {
         setCollectionCharges(optionsRes.collectionCharges);
       }
-
       if (pointsRes.ok) {
         setCollectionPoints(pointsRes.points);
-        const firstPoint = pointsRes.points[0];
-        if (firstPoint) {
-          setCollectionPointId(firstPoint.id);
-        }
       }
       setPanchayaths(panchayathList);
       setLoading(false);
@@ -144,23 +121,17 @@ function CustomerStitchingBookingPage() {
     };
   }, [sessionFn, optionsFn, pointsFn, panchayathsFn, navigate]);
 
-  const selectedModel = useMemo(
-    () => models.find((m) => m.id === modelId) ?? null,
-    [models, modelId],
-  );
+  const panchayathPoints = useMemo(() => {
+    if (!panchayathId) return [];
+    return collectionPoints.filter((pt) => pt.panchayathId === panchayathId);
+  }, [collectionPoints, panchayathId]);
 
-  const matchingMeasurements = useMemo(() => {
-    if (!selectedModel) return [];
-    return measurements.filter(
-      (m) =>
-        m.modelId === selectedModel.id && m.modelVersion === selectedModel.publishedVersion,
-    );
-  }, [measurements, selectedModel]);
-
-  const selectedCollectionCharge = useMemo(
-    () => collectionCharges.find((c) => c.collectionMethod === collectionMethod) ?? null,
-    [collectionCharges, collectionMethod],
-  );
+  useEffect(() => {
+    const stillValid = panchayathPoints.some((pt) => pt.id === collectionPointId);
+    if (!stillValid) {
+      setCollectionPointId(panchayathPoints[0]?.id ?? "");
+    }
+  }, [panchayathPoints, collectionPointId]);
 
   const availableMethods = useMemo<CollectionMethod[]>(() => {
     const base: CollectionMethod[] = ["collection_point", "home_pickup"];
@@ -171,36 +142,23 @@ function CustomerStitchingBookingPage() {
     return base;
   }, [collectionCharges]);
 
+  const currentPanchayath = useMemo(
+    () => panchayaths.find((p) => p.id === panchayathId) ?? null,
+    [panchayaths, panchayathId],
+  );
+
   function resetIdempotency() {
     idempotencyKeyRef.current = newIdempotencyKey();
   }
 
-  function handleModelChange(nextModelId: string) {
-    setModelId(nextModelId);
-    setMeasurementId("");
-    resetIdempotency();
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedModel) {
-      toast.error("ദയവായി മോഡൽ തിരഞ്ഞെടുക്കുക (Please select a model)");
-      return;
-    }
-    if (!measurementId) {
-      toast.error(
-        "ദയവായി ലോക്ക് ചെയ്ത അളവ് തിരഞ്ഞെടുക്കുക (Please select a locked measurement)",
-      );
-      return;
-    }
-    if (selectedModel.basePrice == null) {
-      toast.error(
-        "ഈ മോഡലിന് തയ്യൽ നിരക്ക് സജ്ജമാക്കിയിട്ടില്ല (Pricing is not configured for this model)",
-      );
+    if (!panchayathId) {
+      toast.error("ദയവായി നിങ്ങളുടെ പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Please select your panchayath)");
       return;
     }
     if (collectionMethod === "collection_point" && !collectionPointId) {
-      toast.error("കളക്ഷൻ പോയിന്റ് തിരഞ്ഞെടുക്കുക (Select a collection point)");
+      toast.error("നിങ്ങളുടെ പഞ്ചായത്തിലെ കളക്ഷൻ പോയിന്റ് തിരഞ്ഞെടുക്കുക (Select a collection point)");
       return;
     }
     if (collectionMethod !== "collection_point") {
@@ -221,51 +179,46 @@ function CustomerStitchingBookingPage() {
     setSubmitting(true);
     try {
       const parsedWard = pickupWardNumber.trim() ? Number(pickupWardNumber.trim()) : null;
-      const payload = {
-        modelId: selectedModel.id,
-        modelVersion: selectedModel.publishedVersion,
-        measurementId,
-        quantity,
-        ...(fabricDetails.trim() ? { fabricDetails: fabricDetails.trim() } : {}),
-        ...(requirements.trim() ? { requirements: requirements.trim() } : {}),
-        ...(customerNotes.trim() ? { customerNotes: customerNotes.trim() } : {}),
-        collectionMethod,
-        collectionPointId: collectionMethod === "collection_point" ? collectionPointId : null,
-        pickupAddress:
-          collectionMethod !== "collection_point"
-            ? {
-                name: pickupName.trim(),
-                phone: pickupPhone.trim(),
-                panchayathId: pickupPanchayathId || null,
-                wardNumber:
-                  parsedWard != null && Number.isInteger(parsedWard) && parsedWard >= 1
-                    ? parsedWard
-                    : null,
-                address: pickupAddress.trim(),
-              }
-            : null,
-        idempotencyKey: idempotencyKeyRef.current,
-      };
+      const res = await createRequestFn({
+        data: {
+          panchayathId,
+          collectionMethod,
+          collectionPointId: collectionMethod === "collection_point" ? collectionPointId : null,
+          pickupAddress:
+            collectionMethod !== "collection_point"
+              ? {
+                  name: pickupName.trim(),
+                  phone: pickupPhone.trim(),
+                  panchayathId,
+                  wardNumber:
+                    parsedWard != null && Number.isInteger(parsedWard) && parsedWard >= 1
+                      ? parsedWard
+                      : null,
+                  address: pickupAddress.trim(),
+                }
+              : null,
+          idempotencyKey: idempotencyKeyRef.current,
+        },
+      });
 
-      const res = await createBookingFn({ data: payload });
       if (!res.ok || !res.bookingId) {
         toast.error(
-          res.error ?? "ബുക്കിംഗ് പൂർത്തിയാക്കാൻ കഴിഞ്ഞില്ല (Could not create booking)",
+          res.error ?? "അഭ്യർത്ഥന അയക്കാൻ കഴിഞ്ഞില്ല (Could not send request)",
         );
         return;
       }
 
       toast.success(
         res.bookingNumber
-          ? `ബുക്കിംഗ് സ്ഥിരീകരിച്ചു: #${res.bookingNumber} (Booking confirmed)`
-          : "ബുക്കിംഗ് സ്ഥിരീകരിച്ചു (Booking confirmed)",
+          ? `അഭ്യർത്ഥന ലഭിച്ചു: #${res.bookingNumber} (Request sent)`
+          : "അഭ്യർത്ഥന ലഭിച്ചു (Request sent)",
       );
       await navigate({
         to: "/customer/stitching/bookings/$bookingId",
         params: { bookingId: res.bookingId },
       });
     } catch {
-      toast.error("ബുക്കിംഗ് പൂർത്തിയാക്കാൻ കഴിഞ്ഞില്ല (Could not create booking)");
+      toast.error("അഭ്യർത്ഥന അയക്കാൻ കഴിഞ്ഞില്ല (Could not send request)");
     } finally {
       setSubmitting(false);
     }
@@ -280,7 +233,7 @@ function CustomerStitchingBookingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 px-4 py-8">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <Brand />
         <div className="flex flex-wrap gap-2">
@@ -293,7 +246,7 @@ function CustomerStitchingBookingPage() {
           <Button asChild variant="outline" size="sm">
             <Link to="/customer">
               <ArrowLeft className="mr-2 size-4" />
-              ഡാഷ്ബോർഡ് (Dashboard)
+              ഹോം (Home)
             </Link>
           </Button>
         </div>
@@ -302,11 +255,10 @@ function CustomerStitchingBookingPage() {
       <section className="space-y-1">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
           <Scissors className="size-6 text-primary" />
-          തയ്യൽ ബുക്കിംഗ് (Stitching Booking)
+          തയ്യൽ സേവനം (Stitching Request)
         </h1>
         <p className="text-sm text-muted-foreground">
-          സ്വന്തം തുണി നൽകി ലോക്ക് ചെയ്ത അളവുകൾ പ്രകാരം തയ്യൽ ബുക്ക് ചെയ്യാം.
-          {customer?.fullName ? ` (${customer.fullName})` : ""}
+          തുണി നൽകുന്ന രീതി മാത്രം തിരഞ്ഞെടുക്കുക. ഞങ്ങളുടെ മെഷർമെന്റ് എക്സ്പെർട്ട് നിങ്ങളെ ബന്ധപ്പെട്ട് അളവുകളും മോഡലും നിരക്കും സ്ഥിരീകരിക്കുന്നതാണ്.
         </p>
       </section>
 
@@ -314,143 +266,43 @@ function CustomerStitchingBookingPage() {
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">
-              1. മോഡലും അളവും (Model &amp; Locked Measurement)
+              തുണി നൽകുന്ന രീതി (Collection Method)
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="stitching-model">
-                ഗാർമെന്റ് മോഡൽ (Garment Model)
-              </Label>
-              <select
-                id="stitching-model"
-                value={modelId}
-                onChange={(e) => handleModelChange(e.target.value)}
-                required
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <option value="">മോഡൽ തിരഞ്ഞെടുക്കുക (Select a model)</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} ({m.code}) — v{m.publishedVersion}
-                    {m.basePrice != null ? ` · ${formatINR(m.basePrice)}` : " · നിരക്ക് സജ്ജമല്ല"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {selectedModel && (
+          <CardContent className="space-y-5">
+            {!customer?.panchayathId ? (
               <div className="space-y-2">
-                <Label htmlFor="stitching-measurement">
-                  ലോക്ക് ചെയ്ത അളവ് (Locked Measurement)
+                <Label htmlFor="customer-panchayath">
+                  പഞ്ചായത്ത് (Panchayath) *
                 </Label>
-                {matchingMeasurements.length === 0 ? (
-                  <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
-                    ഈ മോഡലിന് (v{selectedModel.publishedVersion}) ലോക്ക് ചെയ്ത അളവ് ലഭ്യമല്ല.
-                    (No locked measurement found for this model version.)
-                  </p>
-                ) : (
-                  <select
-                    id="stitching-measurement"
-                    value={measurementId}
-                    onChange={(e) => {
-                      setMeasurementId(e.target.value);
-                      resetIdempotency();
-                    }}
-                    required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="">അളവ് തിരഞ്ഞെടുക്കുക (Select measurement)</option>
-                    {matchingMeasurements.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        v{m.modelVersion} · {m.unit.toUpperCase()} ·{" "}
-                        {new Date(m.measuredAt).toLocaleDateString("en-IN")}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <select
+                  id="customer-panchayath"
+                  value={panchayathId}
+                  onChange={(e) => {
+                    setPanchayathId(e.target.value);
+                    resetIdempotency();
+                  }}
+                  required
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Select Panchayath)</option>
+                  {panchayaths.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.district})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm text-foreground">
+                <MapPin className="size-4 shrink-0 text-primary" />
+                <span>
+                  പഞ്ചായത്ത്: <strong>{currentPanchayath?.name ?? "—"}</strong>
+                  {currentPanchayath?.district ? ` (${currentPanchayath.district})` : ""}
+                </span>
               </div>
             )}
 
-            <div className="max-w-[180px] space-y-2">
-              <Label htmlFor="stitching-qty">എണ്ണം (Quantity)</Label>
-              <Input
-                id="stitching-qty"
-                type="number"
-                min={1}
-                max={50}
-                value={quantity}
-                onChange={(e) => {
-                  const next = Math.max(1, Math.min(50, Number(e.target.value) || 1));
-                  setQuantity(next);
-                  resetIdempotency();
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-base">
-              2. തുണിയുടെ വിവരങ്ങൾ (Fabric Details)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="fabric-details">
-                തുണിയുടെ വിവരണം (Fabric Type / Color / Length)
-              </Label>
-              <Textarea
-                id="fabric-details"
-                maxLength={500}
-                value={fabricDetails}
-                onChange={(e) => {
-                  setFabricDetails(e.target.value);
-                  resetIdempotency();
-                }}
-                placeholder="ഉദാ: കോട്ടൺ, നീല, 2.5 മീറ്റർ (e.g. Cotton, Blue, 2.5m)"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="stitching-req">
-                പ്രത്യേക നിർദ്ദേശങ്ങൾ (Design / Stitching Requirements)
-              </Label>
-              <Textarea
-                id="stitching-req"
-                maxLength={1000}
-                value={requirements}
-                onChange={(e) => {
-                  setRequirements(e.target.value);
-                  resetIdempotency();
-                }}
-                placeholder="നെക്ക് ഡിസൈൻ, സ്ലീവ് സ്റ്റൈൽ മുതലായവ (Neck design, sleeve style, etc.)"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="customer-notes">
-                അധിക കുറിപ്പ് (Additional Notes)
-              </Label>
-              <Input
-                id="customer-notes"
-                maxLength={500}
-                value={customerNotes}
-                onChange={(e) => {
-                  setCustomerNotes(e.target.value);
-                  resetIdempotency();
-                }}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-base">
-              3. തുണി നൽകുന്ന രീതി (Collection Method)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {availableMethods.map((method) => {
                 const charge = collectionCharges.find((c) => c.collectionMethod === method);
@@ -481,7 +333,7 @@ function CustomerStitchingBookingPage() {
                           ? charge.charge === 0
                             ? "സൗജന്യം (Free)"
                             : formatINR(charge.charge)
-                          : "സെർവർ നിർണ്ണയിക്കും (Server-calculated)"}
+                          : "സൗജന്യം (Free)"}
                       </Badge>
                     </div>
                   </button>
@@ -494,9 +346,13 @@ function CustomerStitchingBookingPage() {
                 <Label htmlFor="collection-point">
                   കളക്ഷൻ പോയിന്റ് (Collection Point)
                 </Label>
-                {collectionPoints.length === 0 ? (
+                {!panchayathId ? (
                   <p className="text-sm text-muted-foreground">
-                    നിലവിൽ കളക്ഷൻ പോയിന്റുകൾ ലഭ്യമല്ല (No active collection points).
+                    ആദ്യം പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക (Select your panchayath first).
+                  </p>
+                ) : panchayathPoints.length === 0 ? (
+                  <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
+                    നിങ്ങളുടെ പഞ്ചായത്തിൽ കളക്ഷൻ പോയിന്റുകൾ ലഭ്യമല്ല. വീട്ടിൽ നിന്ന് പിക്കപ്പ് (Home Pickup) തിരഞ്ഞെടുക്കാവുന്നതാണ്.
                   </p>
                 ) : (
                   <select
@@ -509,7 +365,7 @@ function CustomerStitchingBookingPage() {
                     required
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    {collectionPoints.map((pt) => (
+                    {panchayathPoints.map((pt) => (
                       <option key={pt.id} value={pt.id}>
                         {pt.nameMl} ({pt.nameEn}) — {pt.address}
                       </option>
@@ -544,25 +400,6 @@ function CustomerStitchingBookingPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pickup-panchayath">പഞ്ചായത്ത് (Panchayath)</Label>
-                  <select
-                    id="pickup-panchayath"
-                    value={pickupPanchayathId}
-                    onChange={(e) => {
-                      setPickupPanchayathId(e.target.value);
-                      resetIdempotency();
-                    }}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="">തിരഞ്ഞെടുക്കുക (Optional)</option>
-                    {panchayaths.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.district})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
                   <Label htmlFor="pickup-ward">വാർഡ് നമ്പർ (Ward)</Label>
                   <Input
                     id="pickup-ward"
@@ -585,50 +422,24 @@ function CustomerStitchingBookingPage() {
                       setPickupAddress(e.target.value);
                       resetIdempotency();
                     }}
+                    placeholder="വീട്ടുപേര്, സമീപമുള്ള അടയാളം (House name, landmark)"
                     required
                   />
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
 
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-base">
-              4. സെർവർ നിരക്ക് വിവരങ്ങൾ (Server Pricing Info)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div className="flex justify-between text-muted-foreground">
-              <span>മോഡൽ അടിസ്ഥാന നിരക്ക് (Server base rate / unit)</span>
-              <span className="font-medium text-foreground">
-                {selectedModel?.basePrice != null ? formatINR(selectedModel.basePrice) : "—"}
-              </span>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>അധിക ചാർജ് (Model additional charge / unit)</span>
-              <span className="font-medium text-foreground">
-                {selectedModel ? formatINR(selectedModel.additionalCharge) : "—"}
-              </span>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>കളക്ഷൻ നിരക്ക് (Collection charge)</span>
-              <span className="font-medium text-foreground">
-                {selectedCollectionCharge?.configured &&
-                selectedCollectionCharge.charge != null
-                  ? formatINR(selectedCollectionCharge.charge)
-                  : "സെർവർ നിർണ്ണയിക്കും"}
-              </span>
-            </div>
             <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-              അന്തിമ തുക സെർവർ സുരക്ഷിതമായി കണക്കാക്കി സ്ഥിരീകരണ പേജിൽ കാണിക്കുന്നതാണ്.
-              (Final price is calculated authoritatively by the server upon booking.)
+              അളവെടുപ്പും തയ്യൽ നിരക്കും നിങ്ങളുടെ പഞ്ചായത്തിലെ മെഷർമെന്റ് എക്സ്പെർട്ട് സ്ഥിരീകരിക്കും. നിങ്ങളുടെ അംഗീകാരത്തിന് ശേഷമേ തയ്യൽ ആരംഭിക്കൂ.
             </p>
 
             <Button
               type="submit"
-              disabled={submitting || !selectedModel || !measurementId}
+              disabled={
+                submitting ||
+                !panchayathId ||
+                (collectionMethod === "collection_point" && !collectionPointId)
+              }
               className="w-full sm:w-auto"
             >
               {submitting ? (
@@ -636,7 +447,7 @@ function CustomerStitchingBookingPage() {
               ) : (
                 <CheckCircle2 className="mr-2 size-4" />
               )}
-              ബുക്കിംഗ് സ്ഥിരീകരിക്കുക (Confirm Booking)
+              അഭ്യർത്ഥന അയക്കുക (Send Request)
             </Button>
           </CardContent>
         </Card>
