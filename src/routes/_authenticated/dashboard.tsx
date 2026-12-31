@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   MapPin,
   Palette,
@@ -17,6 +18,7 @@ import { canManageGarmentModels } from "@/lib/garment-models";
 import { useGarmentModels } from "@/lib/garment-store";
 import { panchayathsQuery, staffQuery } from "@/lib/queries";
 import { isAdminRole, primaryRole, ROLE_LABELS, type AppRole } from "@/lib/roles";
+import { listStaffStitchingBookings } from "@/lib/stitching/stitching.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "ഡാഷ്ബോർഡ് (Dashboard) – THAIKO" }] }),
@@ -90,6 +92,54 @@ function GarmentModelsSummary() {
   );
 }
 
+function StitchingBookingsSummary() {
+  const listFn = useServerFn(listStaffStitchingBookings);
+  const bookingsQuery = useQuery({
+    queryKey: ["staff-stitching-bookings-summary"],
+    queryFn: () => listFn(),
+  });
+
+  const bookings = bookingsQuery.data?.ok ? bookingsQuery.data.bookings : null;
+  const pendingCount = bookings ? bookings.filter((b) => b.status === "pending").length : null;
+  const totalCount = bookings ? bookings.length : null;
+
+  return (
+    <section aria-label="Stitching bookings">
+      <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
+        തയ്യൽ ബുക്കിംഗുകൾ · Stitching Bookings
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link
+          to="/stitching/bookings"
+          className="flex items-center gap-4 rounded-2xl border bg-card p-5 text-foreground transition-colors hover:bg-accent"
+        >
+          <Scissors className="size-8 shrink-0 text-primary" />
+          <span className="min-w-0">
+            <span className="block text-lg font-semibold">
+              {pendingCount != null ? pendingCount : "–"} പുതിയ അപേക്ഷകൾ ·{" "}
+              {totalCount != null ? totalCount : "–"} ആകെ
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {pendingCount != null ? pendingCount : "–"} pending ·{" "}
+              {totalCount != null ? totalCount : "–"} total — View queue
+            </span>
+          </span>
+        </Link>
+        <Link
+          to="/stitching/bookings"
+          className="flex items-center gap-4 rounded-2xl bg-primary p-5 text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          <Scissors className="size-8 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-lg font-semibold">തയ്യൽ ബുക്കിംഗ് കൈകാര്യം ചെയ്യുക</span>
+            <span className="block text-sm opacity-80">Manage Stitching Bookings</span>
+          </span>
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function AdminOverview() {
   const staff = useQuery(staffQuery);
   const panchayaths = useQuery(panchayathsQuery);
@@ -101,6 +151,8 @@ function AdminOverview() {
 
   return (
     <div className="space-y-6">
+      <StitchingBookingsSummary />
+
       <section aria-label="Staff">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">ജീവനക്കാർ · Staff</h2>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
