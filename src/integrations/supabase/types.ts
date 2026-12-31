@@ -989,6 +989,7 @@ export type Database = {
           email: string
           full_name: string
           id: string
+          panchayath_id: string | null
           phone: string | null
           updated_at: string
         }
@@ -999,6 +1000,7 @@ export type Database = {
           email?: string
           full_name?: string
           id: string
+          panchayath_id?: string | null
           phone?: string | null
           updated_at?: string
         }
@@ -1008,10 +1010,19 @@ export type Database = {
           email?: string
           full_name?: string
           id?: string
+          panchayath_id?: string | null
           phone?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_panchayath_id_fkey"
+            columns: ["panchayath_id"]
+            isOneToOne: false
+            referencedRelation: "panchayaths"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stitching_booking_status_history: {
         Row: {
@@ -1065,6 +1076,8 @@ export type Database = {
       stitching_bookings: {
         Row: {
           additional_charges: number
+          assigned_measurement_expert_id: string | null
+          assigned_tailor_id: string | null
           booking_number: string
           booking_type: string
           collection_charge: number
@@ -1072,6 +1085,8 @@ export type Database = {
           collection_point_id: string | null
           collection_point_snapshot: Json | null
           created_at: string
+          customer_approval_note: string | null
+          customer_approved_at: string | null
           customer_id: string
           customer_notes: string | null
           fabric_details: string | null
@@ -1079,11 +1094,13 @@ export type Database = {
           fabric_source: string
           id: string
           idempotency_key: string | null
+          measurement_expert_accepted_at: string | null
           measurement_id: string | null
-          model_id: string
-          model_version: number
+          model_id: string | null
+          model_version: number | null
           order_id: string | null
           order_item_id: string | null
+          panchayath_id: string | null
           pickup_address_snapshot: Json | null
           pricing_id: string | null
           pricing_snapshot: Json | null
@@ -1091,12 +1108,16 @@ export type Database = {
           requirements: string | null
           status: string
           stitching_price: number
+          tailor_assigned_at: string | null
+          tailor_assigned_by: string | null
           total_amount: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           additional_charges?: number
+          assigned_measurement_expert_id?: string | null
+          assigned_tailor_id?: string | null
           booking_number?: string
           booking_type: string
           collection_charge?: number
@@ -1104,6 +1125,8 @@ export type Database = {
           collection_point_id?: string | null
           collection_point_snapshot?: Json | null
           created_at?: string
+          customer_approval_note?: string | null
+          customer_approved_at?: string | null
           customer_id: string
           customer_notes?: string | null
           fabric_details?: string | null
@@ -1111,11 +1134,13 @@ export type Database = {
           fabric_source?: string
           id?: string
           idempotency_key?: string | null
+          measurement_expert_accepted_at?: string | null
           measurement_id?: string | null
-          model_id: string
-          model_version: number
+          model_id?: string | null
+          model_version?: number | null
           order_id?: string | null
           order_item_id?: string | null
+          panchayath_id?: string | null
           pickup_address_snapshot?: Json | null
           pricing_id?: string | null
           pricing_snapshot?: Json | null
@@ -1123,11 +1148,15 @@ export type Database = {
           requirements?: string | null
           status?: string
           stitching_price?: number
+          tailor_assigned_at?: string | null
+          tailor_assigned_by?: string | null
           total_amount?: number
           updated_at?: string
         }
         Update: {
           additional_charges?: number
+          assigned_measurement_expert_id?: string | null
+          assigned_tailor_id?: string | null
           booking_number?: string
           booking_type?: string
           collection_charge?: number
@@ -1135,6 +1164,8 @@ export type Database = {
           collection_point_id?: string | null
           collection_point_snapshot?: Json | null
           created_at?: string
+          customer_approval_note?: string | null
+          customer_approved_at?: string | null
           customer_id?: string
           customer_notes?: string | null
           fabric_details?: string | null
@@ -1142,11 +1173,13 @@ export type Database = {
           fabric_source?: string
           id?: string
           idempotency_key?: string | null
+          measurement_expert_accepted_at?: string | null
           measurement_id?: string | null
-          model_id?: string
-          model_version?: number
+          model_id?: string | null
+          model_version?: number | null
           order_id?: string | null
           order_item_id?: string | null
+          panchayath_id?: string | null
           pickup_address_snapshot?: Json | null
           pricing_id?: string | null
           pricing_snapshot?: Json | null
@@ -1154,10 +1187,26 @@ export type Database = {
           requirements?: string | null
           status?: string
           stitching_price?: number
+          tailor_assigned_at?: string | null
+          tailor_assigned_by?: string | null
           total_amount?: number
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stitching_bookings_assigned_measurement_expert_id_fkey"
+            columns: ["assigned_measurement_expert_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_assigned_tailor_id_fkey"
+            columns: ["assigned_tailor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stitching_bookings_collection_point_id_fkey"
             columns: ["collection_point_id"]
@@ -1201,10 +1250,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "stitching_bookings_panchayath_id_fkey"
+            columns: ["panchayath_id"]
+            isOneToOne: false
+            referencedRelation: "panchayaths"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "stitching_bookings_pricing_id_fkey"
             columns: ["pricing_id"]
             isOneToOne: false
             referencedRelation: "thaiko_stitching_pricing"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stitching_bookings_tailor_assigned_by_fkey"
+            columns: ["tailor_assigned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1494,6 +1557,17 @@ export type Database = {
         }
         Returns: string
       }
+      create_simple_stitching_request: {
+        Args: {
+          _collection_method: string
+          _collection_point_id?: string
+          _customer_id: string
+          _idempotency_key?: string
+          _panchayath_id: string
+          _pickup_address?: Json
+        }
+        Returns: string
+      }
       create_stitching_booking: {
         Args: {
           _collection_method: string
@@ -1534,6 +1608,7 @@ export type Database = {
         }
         Returns: string
       }
+      staff_panchayath_id: { Args: { _user_id: string }; Returns: string }
     }
     Enums: {
       app_role:
