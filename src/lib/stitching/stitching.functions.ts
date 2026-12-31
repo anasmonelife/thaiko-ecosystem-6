@@ -28,9 +28,8 @@ import {
 } from "@/lib/stitching/types";
 
 
-
 const BOOKING_SELECT =
-  "id, booking_number, booking_type, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, created_at, updated_at";
+  "id, booking_number, booking_type, panchayath_id, model_id, model_version, measurement_id, quantity, fabric_details, requirements, collection_method, collection_point_snapshot, pickup_address_snapshot, customer_notes, status, stitching_price, collection_charge, additional_charges, total_amount, pricing_snapshot, created_at, updated_at";
 
 async function resolveCustomerId(): Promise<string | null> {
   const { getCustomerSessionToken, sha256 } = await import("@/lib/customer-auth.server");
